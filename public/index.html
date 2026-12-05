@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caderno de Testes · Stock Car Light</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main>
+<h1>Caderno de testes</h1>
+<p class="sub">Stock Car Light · acertos do carro e voltas em 3 trechos</p>
+<section class="card timing" id="timing">
+  <h2>Cronometragem</h2>
+  <p class="sub" style="margin-left:0">Voltas da Stock Light pela cronometragem oficial. O acerto do carro continua manual.</p>
+  <div class="row">
+    <div class="sel"><label for="session">Sessão</label>
+      <select id="session">
+        <option value="">Escolha a sessão…</option>
+        <option value="demo:brasilia-t2">Demonstração · Brasília 2026, Treino Livre 2</option>
+      </select>
+    </div>
+    <div class="sel"><label for="car">Carro</label>
+      <select id="car" disabled><option value="">Escolha a sessão…</option></select>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn p" id="import" type="button">Importar voltas</button>
+    <button class="btn" id="auto" type="button" aria-pressed="false">Acompanhar ao vivo</button>
+    <button class="btn" id="replay" type="button" aria-pressed="false" hidden>Simular ao vivo</button>
+    <button class="btn g" id="restore" type="button" hidden>Restaurar voltas apagadas</button>
+  </div>
+  <p class="note" id="tstatus" role="status"></p>
+</section>
+<div class="row" style="margin-bottom:8px"><div class="tabs" id="tabs" style="flex:1"></div><button class="btn p" id="new" type="button">Nova saída</button></div>
+<div id="view"></div>
+<h2>Evolução entre saídas</h2>
+<div class="card wide" id="cmp"></div>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
