@@ -1,0 +1,182 @@
+{
+  "note": "Recorte real do bootstrap Griiip da sessão 20341 (não é Stock Light; a Stock Light não está em pista). Campos iguais aos da série 276.",
+  "sessionId": 20341,
+  "seriesName": "Toyota GR86 Cup by Buttkicker",
+  "participants": [
+    {
+      "firstname": "",
+      "lastname": "",
+      "displayName": "Raúl Hernando",
+      "threeLettersName": "RAÚ",
+      "currentDriverId": "672020",
+      "countryCodeTwo": null,
+      "seasonPid": 251949,
+      "hasCarNumberImage": false,
+      "hasManufacturerImage": false,
+      "manufacturer": null,
+      "teamName": null,
+      "drivers": [
+        {
+          "displayName": "Raúl Hernando",
+          "threeLettersName": "Her",
+          "externalDriverID": "672020",
+          "categoryId": null,
+          "countryCodeTwo": null,
+          "irRating": 6233,
+          "licenseType": "A",
+          "safetyRating": 2.23,
+          "driverId": null,
+          "hasImage": false,
+          "seasonParticipantDriverId": null,
+          "ts": "0001-01-01T00:00:00+00:00",
+          "elapsedTimeMillis": -2,
+          "sid": -1,
+          "pid": -1,
+          "carNumber": "",
+          "classId": ""
+        }
+      ],
+      "ts": "2026-12-05T19:57:04.6386783+00:00",
+      "elapsedTimeMillis": -1,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    }
+  ],
+  "sectors": [
+    {
+      "sectorNumber": 3,
+      "lapNumber": 11,
+      "sectorTimeMillis": 25613,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:17:10.7083471+00:00",
+      "elapsedTimeMillis": 1211730,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    },
+    {
+      "sectorNumber": 2,
+      "lapNumber": 11,
+      "sectorTimeMillis": 24712,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:16:44.9603377+00:00",
+      "elapsedTimeMillis": 1185982,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    },
+    {
+      "sectorNumber": 1,
+      "lapNumber": 11,
+      "sectorTimeMillis": 34332,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:16:20.2212981+00:00",
+      "elapsedTimeMillis": 1161243,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    },
+    {
+      "sectorNumber": 3,
+      "lapNumber": 10,
+      "sectorTimeMillis": 25641,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:15:45.9716243+00:00",
+      "elapsedTimeMillis": 1126993,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    },
+    {
+      "sectorNumber": 2,
+      "lapNumber": 10,
+      "sectorTimeMillis": 24553,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:15:19.9704045+00:00",
+      "elapsedTimeMillis": 1100992,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    }
+  ],
+  "laps": [
+    {
+      "sessionPart": 1,
+      "lapNumber": 11,
+      "lapTimeMillis": 84658,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:17:11.9662911+00:00",
+      "elapsedTimeMillis": 1212988,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    },
+    {
+      "sessionPart": 1,
+      "lapNumber": 10,
+      "lapTimeMillis": 84461,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:15:47.4648829+00:00",
+      "elapsedTimeMillis": 1128486,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    },
+    {
+      "sessionPart": 1,
+      "lapNumber": 9,
+      "lapTimeMillis": 84378,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:14:23.2141037+00:00",
+      "elapsedTimeMillis": 1044236,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    },
+    {
+      "sessionPart": 1,
+      "lapNumber": 8,
+      "lapTimeMillis": 84209,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:12:58.7237864+00:00",
+      "elapsedTimeMillis": 959745,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    },
+    {
+      "sessionPart": 1,
+      "lapNumber": 7,
+      "lapTimeMillis": 84125,
+      "isValid": true,
+      "color": "Gray",
+      "ts": "2026-12-05T20:11:34.4609176+00:00",
+      "elapsedTimeMillis": 875482,
+      "sid": 20341,
+      "pid": 430696,
+      "carNumber": "1",
+      "classId": ""
+    }
+  ],
+  "pitIns": []
+}
