@@ -1,9 +1,11 @@
 import { applyImport } from "/lib/place.js";
-import { migrate } from "/lib/migrate.js";
+import { migrate, nextRunSet } from "/lib/migrate.js";
 import { fmt, parse, pressureDelta } from "/lib/time.js";
 
+const PRESSURE = [["pDD", "Diant. esq."], ["pDE", "Diant. dir."], ["pTD", "Tras. esq."], ["pTE", "Tras. dir."]];
 const G = [
-  ["Pneus (psi)", [["pDD", "Diant. esq."], ["pDE", "Diant. dir."], ["pTD", "Tras. esq."], ["pTE", "Tras. dir."]]],
+  ["", [["jogo", "Set"], ["nVoltas", "Voltas"]]],
+  ["Pneus (psi)", PRESSURE],
   ["Altura (mm)", [["aD", "Dianteira"], ["aT", "Traseira"]]],
   ["Cambagem (°)", [["cDD", "Diant. esq."], ["cDE", "Diant. dir."], ["cTD", "Tras. esq."], ["cTE", "Tras. dir."]]],
   ["Convergência (mm)", [["vD", "Dianteira"], ["vT", "Traseira"]]],
@@ -11,7 +13,6 @@ const G = [
   ["Amortecedores (clicks)", [["dD", "Dianteira"], ["dT", "Traseira"]]],
   ["Outros", [["asa", "Asa (°)"], ["comb", "Combustível (L)"], ["amb", "Pista / clima"]]],
 ];
-const PRESSURE = G[0][1];
 const TEMPS = [["tDD", "Diant. esq."], ["tDE", "Diant. dir."], ["tTD", "Tras. esq."], ["tTE", "Tras. dir."]];
 const K = G.flatMap((g) => g[1].map((f) => f[0]));
 const $ = (id) => document.getElementById(id);
@@ -35,7 +36,7 @@ function add() {
   const s = {
     id: Date.now(),
     name: "Saída " + (S.ss.length + 1),
-    set: p ? { ...p.set } : {},
+    set: nextRunSet(p),
     final: {},
     notes: "",
     laps: [],
@@ -57,10 +58,11 @@ function stats(s) {
 }
 
 function fieldsHtml(s, prev) {
-  return G.map((g) => `<div class="grp"><b>${g[0]}</b><div class="fs">${g[1].map((f) => {
+  return G.map((g) => `<div class="grp">${g[0] ? `<b>${g[0]}</b>` : ""}<div class="fs">${g[1].map((f) => {
     const v = s.set[f[0]] || "";
     const pv = prev ? prev.set[f[0]] || "" : v;
-    return `<div><label for="${f[0]}">${f[1]}</label><input id="${f[0]}" data-k="${f[0]}" value="${esc(v)}" class="${v !== pv ? "chg" : ""}" autocomplete="off" ${["pDD", "pDE", "pTD", "pTE"].includes(f[0]) ? 'inputmode="decimal"' : ""} ${prev ? `title="Saída anterior: ${esc(pv) || "vazio"}"` : ""}></div>`;
+    const mode = f[0] === "nVoltas" ? 'inputmode="numeric"' : ["pDD", "pDE", "pTD", "pTE"].includes(f[0]) ? 'inputmode="decimal"' : "";
+    return `<div><label for="${f[0]}">${f[1]}</label><input id="${f[0]}" data-k="${f[0]}" value="${esc(v)}" class="${v !== pv ? "chg" : ""}" autocomplete="off" ${mode} ${prev ? `title="Saída anterior: ${esc(pv) || "vazio"}"` : ""}></div>`;
   }).join("")}</div></div>`).join("");
 }
 

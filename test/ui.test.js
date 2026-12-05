@@ -48,6 +48,14 @@ test("caderno no navegador: setup, delta, importação e volta manual", { timeou
     assert.equal(await page.$eval("[data-section=inicial]", (el) => el.textContent.includes("Temperatura")), false);
     assert.match(await page.$eval("[data-section=final]", (el) => el.textContent), /Temperatura \(°C\)/);
     assert.equal(await page.$eval("#f-pDD", (el) => el.value), "");
+    const inicial = await page.$eval("[data-section=inicial]", (el) => el.innerHTML);
+    assert.match(inicial, />Set</);
+    assert.match(inicial, />Voltas</);
+    assert.ok(inicial.indexOf(">Set<") < inicial.indexOf("Pneus (psi)"), "Set e Voltas devem vir antes dos pneus");
+    assert.equal(await page.$eval("#jogo", (el) => el.value), "");
+    assert.equal(await page.$eval("#nVoltas", (el) => el.value), "");
+    await page.type("#jogo", "S3");
+    await page.type("#nVoltas", "4");
 
     await page.click("#f-pDD", { clickCount: 3 });
     await page.type("#f-pDD", "20");
@@ -58,6 +66,10 @@ test("caderno no navegador: setup, delta, importação e volta manual", { timeou
     await page.click("#new");
     await page.waitForFunction(() => document.querySelector("#nm").value === "Saída 2" && document.querySelector("#pDD").value === "18,5" && document.querySelector("#f-pDD").value === "");
     assert.equal(await page.$eval("#pDD", (el) => el.classList.contains("chg")), false);
+    assert.equal(await page.$eval("#jogo", (el) => el.value), "S3");
+    assert.equal(await page.$eval("#nVoltas", (el) => el.value), "4");
+    assert.equal(await page.$eval("#jogo", (el) => el.classList.contains("chg")), false);
+    assert.equal(await page.$eval("#nVoltas", (el) => el.classList.contains("chg")), false);
     assert.equal(await page.$eval("#tDD", (el) => el.value), "");
     await page.click("#pDD", { clickCount: 3 });
     await page.type("#pDD", "19");
