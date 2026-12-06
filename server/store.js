@@ -58,6 +58,10 @@ export function createPgStore(db) {
         await db.query(UPSERT, [r.id, r.kind, r.updatedAt, r.deleted, r.deleted ? null : JSON.stringify(r.data)]);
       }
     },
+    async purge(ids) {
+      await init();
+      await db.query("DELETE FROM records WHERE id = ANY($1::text[])", [ids]);
+    },
     async changes(since) {
       await init();
       const { rows } = await db.query(
@@ -107,6 +111,9 @@ export function createMemoryStore() {
         rev += 1;
         rows.set(r.id, { ...r, rev });
       }
+    },
+    async purge(ids) {
+      for (const id of ids) rows.delete(id);
     },
     async changes(since) {
       const s = Math.max(0, Number(since) || 0);

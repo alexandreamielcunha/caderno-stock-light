@@ -85,3 +85,16 @@ test("captura ao vivo guardada e lida de volta", async () => {
   assert.deepEqual((await store.getLive("123")).sectors, { a: 1 });
   assert.equal(await store.getLive("999"), null);
 });
+
+test("purge só apaga de vez ids de teste e-2-e", async () => {
+  const t = await boot();
+  try {
+    await t.post({ records: [rec("e2e-1", 10), rec("77", 10)] });
+    assert.equal((await t.post({ purge: ["77"] })).status, 400);
+    assert.equal((await t.post({ purge: ["e2e-1"] })).status, 200);
+    assert.deepEqual((await t.store.changes(0)).records.map((r) => r.id), ["77"]);
+    assert.equal((await t.post({ purge: ["e2e-x"] }, "")).status, 401);
+  } finally {
+    await t.close();
+  }
+});

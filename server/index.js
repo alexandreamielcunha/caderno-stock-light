@@ -111,6 +111,16 @@ async function handleSync(req, res, { store, syncKey }) {
     return;
   }
   const now = Date.now();
+  if (Array.isArray(body.purge)) {
+    // Limpeza de registros de teste ponta a ponta: só ids com prefixo "e2e-".
+    if (body.purge.length > 100 || !body.purge.every((id) => /^e2e-[\w.-]{1,60}$/.test(String(id)))) {
+      send(res, 400, { error: "Só ids de teste (e2e-) podem ser apagados de vez" });
+      return;
+    }
+    await store.purge(body.purge.map(String));
+    send(res, 200, { purged: body.purge.length });
+    return;
+  }
   const list = Array.isArray(body.records) ? body.records : [];
   if (list.length > 500) {
     send(res, 413, { error: "Registros demais" });

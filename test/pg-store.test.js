@@ -37,6 +37,10 @@ test("loja Postgres: upsert por updatedAt, tombstone, since, época e captura ao
   assert.equal((await store.changes(0)).records.find((r) => r.id === "1").deleted, true);
   assert.deepEqual((await store.changes(all.rev)).records, []);
 
+  await store.upsert([{ id: "e2e-z", kind: "run", updatedAt: 1, deleted: false, data: { id: 1, laps: [] } }]);
+  await store.purge(["e2e-z"]);
+  assert.equal((await store.changes(0)).records.some((r) => r.id === "e2e-z"), false);
+
   await store.putLive("42", { sectors: { a: 1 }, laps: {}, pits: {} });
   await store.putLive("42", { sectors: { a: 1, b: 2 }, laps: {}, pits: {} });
   assert.deepEqual(Object.keys((await store.getLive("42")).sectors), ["a", "b"]);
