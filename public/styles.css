@@ -47,4 +47,6 @@ td.tot{font-weight:700}
 .timing{margin:0 0 14px}
 .sel{flex:1;min-width:160px}
 .note{color:var(--mu);font-size:13px;margin:8px 0 0}
+.syncst{font-size:12px;color:var(--mu);margin-left:10px;white-space:nowrap}
+.syncst.bad{color:var(--ac)}
 [hidden]{display:none !important}

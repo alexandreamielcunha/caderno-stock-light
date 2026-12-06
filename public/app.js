@@ -1,6 +1,8 @@
 import { applyImport } from "/lib/place.js";
 import { migrate, nextRunSet } from "/lib/migrate.js";
 import { fmt, parse, pressureDelta } from "/lib/time.js";
+import { newId } from "/lib/ids.js";
+import { createSync } from "/sync.js";
 
 const PRESSURE = [["pDD", "Diant. esq."], ["pDE", "Diant. dir."], ["pTD", "Tras. esq."], ["pTE", "Tras. dir."]];
 const G = [
@@ -25,16 +27,30 @@ let pendingRender = false;
 let catalogNote = "";
 
 try { S = migrate(JSON.parse(localStorage.getItem("slt1"))); } catch { S = migrate(null); }
-if (!S.ss.length) add();
+const sync = createSync({
+  getState: () => S,
+  persist: writeLocal,
+  onRemote: () => {
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && !ae.closest("#timing")) pendingRender = true;
+    else render();
+  },
+});
+if (!S.ss.length) add(true);
 save();
 
-function save() {
+function writeLocal() {
   try { localStorage.setItem("slt1", JSON.stringify(S)); } catch { /* cheio ou bloqueado */ }
 }
-function add() {
+function save() {
+  sync.touch();
+  writeLocal();
+}
+function add(seed = false) {
   const p = S.ss[S.ss.length - 1];
   const s = {
-    id: Date.now(),
+    id: newId(),
+    ...(seed ? { seed: true } : {}),
     name: "Saída " + (S.ss.length + 1),
     set: nextRunSet(p),
     final: {},
@@ -179,7 +195,7 @@ document.addEventListener("click", (e) => {
   } else if (t.id === "rm") {
     if (armed === S.cur) {
       S.ss = S.ss.filter((x) => x.id !== S.cur);
-      if (!S.ss.length) add();
+      if (!S.ss.length) add(true);
       S.cur = S.ss[0].id;
       armed = 0;
       save();
@@ -393,6 +409,7 @@ $("restore").addEventListener("click", () => {
 });
 
 render();
+sync.start();
 $("auto").setAttribute("aria-pressed", S.follow.auto ? "true" : "false");
 $("replay").setAttribute("aria-pressed", S.follow.replay ? "true" : "false");
 
