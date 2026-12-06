@@ -1,0 +1,28 @@
+# Blueprint do caderno. Segredos nunca ficam aqui: DATABASE_URL vem do banco e SYNC_KEY é digitada na Render.
+databases:
+  - name: caderno-stock-light-db
+    plan: free
+    region: virginia
+    databaseName: caderno_stock_light_db
+    user: caderno_stock_light_db_user
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: caderno-stock-light
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: caderno-stock-light-db
+          property: connectionString
+      - key: SYNC_KEY
+        sync: false

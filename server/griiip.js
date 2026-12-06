@@ -80,7 +80,23 @@ function fileOf(sessionId) {
   return join(ROOT, `${sessionId}.json`);
 }
 
+let liveStore = null;
+const saved = new Map();
+
+/** Guarda a captura ao vivo no banco: reinício ou novo deploy não perdem os trechos já vistos. */
+export function setLiveStore(store) {
+  liveStore = store;
+}
+
 async function readState(sessionId) {
+  if (liveStore) {
+    try {
+      const fromDb = await liveStore.getLive(sessionId);
+      if (fromDb) return { ...blankState(), ...fromDb };
+    } catch (error) {
+      console.error("captura ao vivo (banco):", error.message);
+    }
+  }
   try {
     return JSON.parse(await readFile(fileOf(sessionId), "utf8"));
   } catch {
@@ -88,12 +104,27 @@ async function readState(sessionId) {
   }
 }
 
+function persistLive(sessionId, state) {
+  if (!liveStore) return;
+  const size = Object.keys(state.sectors || {}).length + Object.keys(state.laps || {}).length + Object.keys(state.pits || {}).length;
+  const last = saved.get(sessionId);
+  const now = Date.now();
+  if (last && (now - last.at < 10000 || (size === last.size && now - last.at < 60000))) return;
+  saved.set(sessionId, { at: now, size });
+  liveStore.putLive(sessionId, state).catch((error) => console.error("captura ao vivo (banco):", error.message));
+}
+
 async function writeState(sessionId, state) {
-  await mkdir(ROOT, { recursive: true });
-  const path = fileOf(sessionId);
-  const tmp = path + ".tmp";
-  await writeFile(tmp, JSON.stringify(state));
-  await rename(tmp, path);
+  try {
+    await mkdir(ROOT, { recursive: true });
+    const path = fileOf(sessionId);
+    const tmp = path + ".tmp";
+    await writeFile(tmp, JSON.stringify(state));
+    await rename(tmp, path);
+  } catch (error) {
+    if (!liveStore) throw error;
+  }
+  persistLive(sessionId, state);
 }
 
 async function poll(sessionId, state) {

@@ -3,7 +3,11 @@ import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, sep, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { cleanRecord } from "../lib/sync.js";
+import { setLiveStore } from "./griiip.js";
 import { catalog, sessionDetail, sessionLaps } from "./sessions.js";
+import { openStoreFromEnv } from "./store.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(ROOT, "..", "public");
@@ -55,12 +59,86 @@ async function serveStatic(res, root, rel) {
   createReadStream(path).pipe(res);
 }
 
-export function createApp() {
+const MAX_BODY = 5 * 1024 * 1024;
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reject(Object.assign(new Error("Corpo grande demais"), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+const digest = (v) => createHash("sha256").update(String(v)).digest();
+function keyOk(given, expected) {
+  return !!given && !!expected && timingSafeEqual(digest(given), digest(expected));
+}
+
+/** POST /api/sync: recebe registros do aparelho, funde por updatedAt e devolve o que mudou. */
+async function handleSync(req, res, { store, syncKey }) {
+  if (req.method !== "POST") {
+    send(res, 405, { error: "Use POST" });
+    return;
+  }
+  const expected = syncKey();
+  if (!expected) {
+    send(res, 503, { error: "Sincronização não configurada" });
+    return;
+  }
+  if (!keyOk(req.headers["x-sync-key"], expected)) {
+    send(res, 401, { error: "Chave inválida" });
+    return;
+  }
+  if (!store) {
+    send(res, 503, { error: "Sem banco de dados" });
+    return;
+  }
+  let body;
+  try {
+    body = JSON.parse((await readBody(req)) || "{}");
+  } catch (error) {
+    send(res, error.status || 400, { error: error.status ? error.message : "JSON inválido" });
+    return;
+  }
+  const now = Date.now();
+  const list = Array.isArray(body.records) ? body.records : [];
+  if (list.length > 500) {
+    send(res, 413, { error: "Registros demais" });
+    return;
+  }
+  const records = list.map((r) => cleanRecord(r, now));
+  if (records.some((r) => !r)) {
+    send(res, 400, { error: "Registro inválido" });
+    return;
+  }
+  const epoch = await store.epoch();
+  await store.upsert(records);
+  const since = body.epoch === epoch ? body.since : 0;
+  const changes = await store.changes(since);
+  send(res, 200, { epoch, rev: changes.rev, serverTime: Date.now(), records: changes.records });
+}
+
+export function createApp({ store = null, syncKey = () => process.env.SYNC_KEY || "" } = {}) {
+  if (store) setLiveStore(store);
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url || "/", "http://localhost");
       if (url.pathname === "/api/health") {
-        send(res, 200, { ok: true });
+        send(res, 200, { ok: true, sync: !!store && !!syncKey() });
+        return;
+      }
+      if (url.pathname === "/api/sync") {
+        await handleSync(req, res, { store, syncKey });
         return;
       }
       if (url.pathname === "/api/catalog") {
@@ -94,7 +172,7 @@ export function createApp() {
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const port = Number(process.env.PORT) || 8787;
-  createApp().listen(port, "0.0.0.0", () => {
+  createApp({ store: openStoreFromEnv() }).listen(port, "0.0.0.0", () => {
     console.log(`Caderno em http://localhost:${port}`);
   });
 }
