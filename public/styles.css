@@ -50,3 +50,4 @@ td.tot{font-weight:700}
 .syncst{font-size:12px;color:var(--mu);margin-left:10px;white-space:nowrap}
 .syncst.bad{color:var(--ac)}
 [hidden]{display:none !important}
+input.calc{background:transparent;border-style:dashed;font-weight:700;font-variant-numeric:tabular-nums;cursor:default}

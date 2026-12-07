@@ -253,3 +253,26 @@ test("dois aparelhos com a mesma altura antiga sincronizam sem um apagar o outro
   assert.equal(A.S.ss[0].set.aTD, "80");
   assert.equal(B.S.ss[0].set.aTE, "80");
 });
+
+test("só expandir a convergência antiga não carimba updatedAt nem reenvia a saída", () => {
+  const oldRun = { id: 82, name: "Saída 82", set: { vD: "2", vT: "3", aD: "70", aT: "80", pDD: "18", jogo: "", nVoltas: "" }, final: {}, notes: "", laps: [], updatedAt: 100 };
+  const S = migrate({ ss: [JSON.parse(JSON.stringify(oldRun))], cur: 82 });
+  assert.equal(S.ss[0].set.vDD, "2");
+  assert.equal(S.ss[0].set.vTE, "3");
+  const track = { hashes: { 82: runHash(oldRun) }, pushed: { 82: 100 }, metaHash: undefined };
+  stamp(S, track, 200);
+  assert.equal(S.ss[0].updatedAt, 100);
+  assert.equal(outbox(S, track.pushed).length, 0);
+});
+
+test("pesos e piloto sobem no sync como o restante do setup", async () => {
+  const c = clock();
+  const store = createMemoryStore();
+  const A = device({ ss: [run(92, { set: { wDE: "250", wDD: "260", wTE: "240", wTD: "250", piloto: "78" } })], cur: 92 }, c);
+  const B = device({ ss: [], cur: 0 }, c);
+  await A.sync(store);
+  await B.sync(store);
+  assert.equal(B.S.ss[0].set.wDD, "260");
+  assert.equal(B.S.ss[0].set.piloto, "78");
+  assert.equal(B.S.ss[0].set.wTE, "240");
+});

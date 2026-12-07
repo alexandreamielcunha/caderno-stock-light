@@ -76,3 +76,29 @@ test("migração da altura não sobrescreve canto que já tem valor e é idempot
   const twice = migrate(JSON.parse(JSON.stringify(once)));
   assert.deepEqual(twice.ss[0].set, once.ss[0].set);
 });
+
+test("convergência antiga dianteira/traseira vira os quatro cantos", () => {
+  const next = migrate({
+    ss: [{ id: 1, set: { vD: "2", vT: "3", aD: "70" }, final: {}, laps: [] }],
+    cur: 1,
+  });
+  assert.equal(next.ss[0].set.vDD, "2");
+  assert.equal(next.ss[0].set.vDE, "2");
+  assert.equal(next.ss[0].set.vTD, "3");
+  assert.equal(next.ss[0].set.vTE, "3");
+  assert.equal(next.ss[0].set.vD, undefined);
+  assert.equal(next.ss[0].set.vT, undefined);
+  assert.equal(next.ss[0].set.aDD, "70");
+  assert.equal(next.ss[0].set.aDE, "70");
+});
+
+test("migração da convergência não sobrescreve canto que já tem valor", () => {
+  const next = migrate({
+    ss: [{ id: 1, set: { vD: "2", vDD: "2,5", vT: "3" }, final: {}, laps: [] }],
+    cur: 1,
+  });
+  assert.equal(next.ss[0].set.vDD, "2,5");
+  assert.equal(next.ss[0].set.vDE, "2");
+  assert.equal(next.ss[0].set.vTD, "3");
+  assert.equal(next.ss[0].set.vTE, "3");
+});
