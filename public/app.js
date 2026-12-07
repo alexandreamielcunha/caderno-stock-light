@@ -1,6 +1,7 @@
 import { applyImport } from "/lib/place.js";
 import { migrate, nextRunSet } from "/lib/migrate.js";
 import { fmt, parse, pressureDelta } from "/lib/time.js";
+import { crossWeight, formatCross, formatKg, totalWeight } from "/lib/weight.js";
 import { newId } from "/lib/ids.js";
 import { createSync } from "/sync.js";
 
@@ -10,13 +11,15 @@ const G = [
   ["Pneus (psi)", PRESSURE],
   ["Altura (mm)", [["aDD", "Diant. esq."], ["aDE", "Diant. dir."], ["aTD", "Tras. esq."], ["aTE", "Tras. dir."]]],
   ["Cambagem (°)", [["cDD", "Diant. esq."], ["cDE", "Diant. dir."], ["cTD", "Tras. esq."], ["cTE", "Tras. dir."]]],
-  ["Convergência (mm)", [["vD", "Dianteira"], ["vT", "Traseira"]]],
+  ["Convergência (mm)", [["vDD", "Diant. esq."], ["vDE", "Diant. dir."], ["vTD", "Tras. esq."], ["vTE", "Tras. dir."]]],
   ["Barra estabilizadora", [["bD", "Dianteira"], ["bT", "Traseira"]]],
   ["Amortecedores (clicks)", [["dD", "Dianteira"], ["dT", "Traseira"]]],
   ["Outros", [["asa", "Asa (°)"], ["comb", "Combustível (L)"], ["amb", "Pista / clima"]]],
 ];
+const WEIGHT = [["wDE", "Diant. esq."], ["wDD", "Diant. dir."], ["wTE", "Tras. esq."], ["wTD", "Tras. dir."]];
 const TEMPS = [["tDD", "Diant. esq."], ["tDE", "Diant. dir."], ["tTD", "Tras. esq."], ["tTE", "Tras. dir."]];
-const K = G.flatMap((g) => g[1].map((f) => f[0]));
+const DECIMAL = new Set(["pDD", "pDE", "pTD", "pTE", "aDD", "aDE", "aTD", "aTE", "vDD", "vDE", "vTD", "vTE", "wDE", "wDD", "wTE", "wTD", "piloto"]);
+const K = [...G.flatMap((g) => g[1].map((f) => f[0])), ...WEIGHT.map((f) => f[0]), "piloto"];
 const $ = (id) => document.getElementById(id);
 
 let S = null;
@@ -73,13 +76,29 @@ function stats(s) {
   return { bs, best, ideal: bs[0] + bs[1] + bs[2], avg: Math.round(tot.reduce((a, b) => a + b, 0) / tot.length), tot };
 }
 
+function fieldCell(s, prev, f) {
+  const v = s.set[f[0]] || "";
+  const pv = prev ? prev.set[f[0]] || "" : v;
+  const mode = f[0] === "nVoltas" ? 'inputmode="numeric"' : DECIMAL.has(f[0]) ? 'inputmode="decimal"' : "";
+  return `<div><label for="${f[0]}">${f[1]}</label><input id="${f[0]}" data-k="${f[0]}" value="${esc(v)}" class="${v !== pv ? "chg" : ""}" autocomplete="off" ${mode} ${prev ? `title="Saída anterior: ${esc(pv) || "vazio"}"` : ""}></div>`;
+}
+
+function calcCell(id, label, value, title) {
+  return `<div><label for="${id}">${label}</label><input id="${id}" readonly tabindex="-1" class="calc" value="${esc(value)}" title="${esc(title)}"></div>`;
+}
+
+function weightHtml(s, prev) {
+  const corners = WEIGHT.map((f) => fieldCell(s, prev, f)).join("");
+  const piloto = fieldCell(s, prev, ["piloto", "Peso do piloto"]);
+  const crossTitle = "Cross = (DD + TE) / soma dos 4 cantos × 100. 50,0% = equilibrado.";
+  const totalTitle = "Soma dos 4 cantos mais o peso do piloto.";
+  return `<div class="grp"><b>Peso (kg)</b><div class="fs">${corners}${calcCell("cross", "Cross", formatCross(crossWeight(s.set)), crossTitle)}</div><div class="fs" style="margin-top:8px">${piloto}${calcCell("pesoTotal", "Peso total (carro + piloto)", formatKg(totalWeight(s.set)), totalTitle)}</div></div>`;
+}
+
 function fieldsHtml(s, prev) {
-  return G.map((g) => `<div class="grp">${g[0] ? `<b>${g[0]}</b>` : ""}<div class="fs">${g[1].map((f) => {
-    const v = s.set[f[0]] || "";
-    const pv = prev ? prev.set[f[0]] || "" : v;
-    const mode = f[0] === "nVoltas" ? 'inputmode="numeric"' : ["pDD", "pDE", "pTD", "pTE", "aDD", "aDE", "aTD", "aTE"].includes(f[0]) ? 'inputmode="decimal"' : "";
-    return `<div><label for="${f[0]}">${f[1]}</label><input id="${f[0]}" data-k="${f[0]}" value="${esc(v)}" class="${v !== pv ? "chg" : ""}" autocomplete="off" ${mode} ${prev ? `title="Saída anterior: ${esc(pv) || "vazio"}"` : ""}></div>`;
-  }).join("")}</div></div>`).join("");
+  const grupos = G.map((g) => `<div class="grp">${g[0] ? `<b>${g[0]}</b>` : ""}<div class="fs">${g[1].map((f) => fieldCell(s, prev, f)).join("")}</div></div>`);
+  grupos.splice(-1, 0, weightHtml(s, prev));
+  return grupos.join("");
 }
 
 function finalHtml(s) {
@@ -165,6 +184,14 @@ function addLap() {
   $("l1").focus();
 }
 
+function refreshWeightCalcs() {
+  const s = cur();
+  const cross = $("cross");
+  const total = $("pesoTotal");
+  if (cross) cross.value = formatCross(crossWeight(s.set));
+  if (total) total.value = formatKg(totalWeight(s.set));
+}
+
 function refreshDelta(key) {
   const s = cur();
   const d = pressureDelta(s.set[key], s.final[key]);
@@ -215,6 +242,7 @@ document.addEventListener("input", (e) => {
     const p = prevOf(s);
     if (p) el.classList.toggle("chg", el.value !== (p.set[el.dataset.k] || ""));
     if (PRESSURE.some((f) => f[0] === el.dataset.k)) refreshDelta(el.dataset.k);
+    if (DECIMAL.has(el.dataset.k) && (el.dataset.k.startsWith("w") || el.dataset.k === "piloto")) refreshWeightCalcs();
     save();
     renderCmp();
   } else if (el.dataset.final) {
