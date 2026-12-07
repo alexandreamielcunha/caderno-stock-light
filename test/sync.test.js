@@ -195,3 +195,61 @@ test("cleanRecord rejeita lixo e limita relógio no futuro", () => {
   assert.equal(far.updatedAt, now + 10 * 60 * 1000);
   assert.deepEqual(cleanRecord({ id: "1", kind: "run", updatedAt: 5, deleted: true }, now), { id: "1", kind: "run", updatedAt: 5, deleted: true, data: null });
 });
+
+test("só expandir a altura antiga não carimba updatedAt nem reenvia a saída", () => {
+  const oldRun = { id: 80, name: "Saída 80", set: { aD: "70", aT: "80", pDD: "18", jogo: "", nVoltas: "" }, final: {}, notes: "", laps: [], updatedAt: 100 };
+  const S = migrate({ ss: [JSON.parse(JSON.stringify(oldRun))], cur: 80 });
+  assert.equal(S.ss[0].set.aDD, "70");
+  assert.equal(S.ss[0].set.aDE, "70");
+  assert.equal(S.ss[0].set.aTD, "80");
+  assert.equal(S.ss[0].set.aTE, "80");
+  const track = { hashes: { 80: runHash(oldRun) }, pushed: { 80: 100 }, metaHash: undefined };
+  stamp(S, track, 200);
+  assert.equal(S.ss[0].updatedAt, 100);
+  assert.equal(track.hashes[80], runHash(S.ss[0]));
+  assert.equal(outbox(S, track.pushed).length, 0);
+});
+
+test("cantos de altura já diferentes são uma edição de verdade e sobem no sync", () => {
+  const pre = { id: 81, name: "Saída 81", set: { aD: "70", aT: "80", jogo: "", nVoltas: "" }, final: {}, notes: "", laps: [], updatedAt: 100 };
+  const S = migrate({ ss: [JSON.parse(JSON.stringify(pre))], cur: 81 });
+  S.ss[0].set.aDE = "72";
+  const track = { hashes: { 81: runHash(pre) }, pushed: { 81: 100 } };
+  stamp(S, track, 200);
+  assert.equal(S.ss[0].updatedAt, 200);
+  assert.equal(outbox(S, track.pushed).length, 1);
+});
+
+test("registro remoto com altura antiga chega expandida, sem sobrescrever canto já preenchido", () => {
+  const S = migrate({ ss: [], cur: 0 });
+  const track = { hashes: {}, pushed: {} };
+  applyRemote(S, track, [{
+    id: "90",
+    kind: "run",
+    updatedAt: 50,
+    deleted: false,
+    data: { id: 90, name: "Saída 90", set: { aD: "70", aT: "80", aDD: "71" }, final: {}, notes: "", laps: [] },
+  }], 60);
+  assert.equal(S.ss[0].set.aDD, "71");
+  assert.equal(S.ss[0].set.aDE, "70");
+  assert.equal(S.ss[0].set.aTD, "80");
+  assert.equal(S.ss[0].set.aTE, "80");
+  assert.equal(S.ss[0].set.aD, undefined);
+  assert.equal(S.ss[0].updatedAt, 50);
+});
+
+test("dois aparelhos com a mesma altura antiga sincronizam sem um apagar o outro", async () => {
+  const c = clock();
+  const store = createMemoryStore();
+  const old = run(91, { set: { aD: "70", aT: "80", pDD: "18" }, updatedAt: 1_800_000_000_000 });
+  const A = device({ ss: [JSON.parse(JSON.stringify(old))], cur: 91 }, c);
+  const B = device({ ss: [JSON.parse(JSON.stringify(old))], cur: 91 }, c);
+  await A.sync(store);
+  await B.sync(store);
+  await A.sync(store);
+  assert.equal(A.S.ss[0].updatedAt, B.S.ss[0].updatedAt);
+  assert.equal(A.S.ss[0].set.aDD, "70");
+  assert.equal(B.S.ss[0].set.aDE, "70");
+  assert.equal(A.S.ss[0].set.aTD, "80");
+  assert.equal(B.S.ss[0].set.aTE, "80");
+});

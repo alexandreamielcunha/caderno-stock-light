@@ -43,7 +43,18 @@ test("caderno no navegador: setup, delta, importação e volta manual", { timeou
     await page.reload({ waitUntil: "networkidle0", timeout: 40000 });
     await page.waitForSelector("#pDD");
     assert.equal(await page.$eval("#pDD", (el) => el.value), "18,5");
-    assert.equal(await page.$eval("#aD", (el) => el.value), "70");
+    assert.equal(await page.$eval("#aDD", (el) => el.value), "70");
+    assert.equal(await page.$eval("#aDE", (el) => el.value), "70");
+    assert.equal(await page.$("#aD"), null);
+    assert.equal(await page.$("#aT"), null);
+    const altura = await page.$eval("[data-section=inicial]", (el) => {
+      const b = [...el.querySelectorAll(".grp b")].find((x) => x.textContent.includes("Altura"));
+      return b ? b.parentElement.innerText : "";
+    });
+    assert.match(altura, /Diant\. esq\./);
+    assert.match(altura, /Diant\. dir\./);
+    assert.match(altura, /Tras\. esq\./);
+    assert.match(altura, /Tras\. dir\./);
     assert.equal(await page.$eval("#nt", (el) => el.value), "manhã");
     assert.equal(await page.$eval("[data-section=inicial]", (el) => el.textContent.includes("Temperatura")), false);
     assert.match(await page.$eval("[data-section=final]", (el) => el.textContent), /Temperatura \(°C\)/);
