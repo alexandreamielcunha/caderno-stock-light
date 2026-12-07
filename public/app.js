@@ -8,7 +8,7 @@ const PRESSURE = [["pDD", "Diant. esq."], ["pDE", "Diant. dir."], ["pTD", "Tras.
 const G = [
   ["", [["jogo", "Set"], ["nVoltas", "Voltas"]]],
   ["Pneus (psi)", PRESSURE],
-  ["Altura (mm)", [["aD", "Dianteira"], ["aT", "Traseira"]]],
+  ["Altura (mm)", [["aDD", "Diant. esq."], ["aDE", "Diant. dir."], ["aTD", "Tras. esq."], ["aTE", "Tras. dir."]]],
   ["Cambagem (°)", [["cDD", "Diant. esq."], ["cDE", "Diant. dir."], ["cTD", "Tras. esq."], ["cTE", "Tras. dir."]]],
   ["Convergência (mm)", [["vD", "Dianteira"], ["vT", "Traseira"]]],
   ["Barra estabilizadora", [["bD", "Dianteira"], ["bT", "Traseira"]]],
@@ -77,7 +77,7 @@ function fieldsHtml(s, prev) {
   return G.map((g) => `<div class="grp">${g[0] ? `<b>${g[0]}</b>` : ""}<div class="fs">${g[1].map((f) => {
     const v = s.set[f[0]] || "";
     const pv = prev ? prev.set[f[0]] || "" : v;
-    const mode = f[0] === "nVoltas" ? 'inputmode="numeric"' : ["pDD", "pDE", "pTD", "pTE"].includes(f[0]) ? 'inputmode="decimal"' : "";
+    const mode = f[0] === "nVoltas" ? 'inputmode="numeric"' : ["pDD", "pDE", "pTD", "pTE", "aDD", "aDE", "aTD", "aTE"].includes(f[0]) ? 'inputmode="decimal"' : "";
     return `<div><label for="${f[0]}">${f[1]}</label><input id="${f[0]}" data-k="${f[0]}" value="${esc(v)}" class="${v !== pv ? "chg" : ""}" autocomplete="off" ${mode} ${prev ? `title="Saída anterior: ${esc(pv) || "vazio"}"` : ""}></div>`;
   }).join("")}</div></div>`).join("");
 }

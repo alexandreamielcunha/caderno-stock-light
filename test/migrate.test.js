@@ -9,7 +9,11 @@ test("caderno antigo ganha setup final vazio e guarda a temperatura se ela estav
   };
   const next = migrate(old);
   assert.equal(next.ss[0].set.pDD, "18,5");
-  assert.equal(next.ss[0].set.aD, "70");
+  assert.equal(next.ss[0].set.aD, undefined);
+  assert.equal(next.ss[0].set.aDD, "70");
+  assert.equal(next.ss[0].set.aDE, "70");
+  assert.equal(next.ss[0].set.aTD, undefined);
+  assert.equal(next.ss[0].set.aTE, undefined);
   assert.equal(next.ss[0].set.tDD, undefined);
   assert.equal(next.ss[0].final.tDD, "82");
   assert.equal(next.ss[0].final.pDD, undefined);
@@ -45,4 +49,30 @@ test("sem saída anterior o setup começa vazio", () => {
 test("Voltas inválidas ou vazias entram como zero na soma", () => {
   const set = nextRunSet({ set: { jogo: "S3", nVoltas: "abc" }, laps: [{ t: [1, 2, 3] }] });
   assert.equal(set.nVoltas, "1");
+});
+
+test("altura antiga dianteira/traseira vira os quatro cantos", () => {
+  const next = migrate({
+    ss: [{ id: 1, set: { aD: "70", aT: "80", pDD: "18" }, final: {}, laps: [] }],
+    cur: 1,
+  });
+  assert.equal(next.ss[0].set.aDD, "70");
+  assert.equal(next.ss[0].set.aDE, "70");
+  assert.equal(next.ss[0].set.aTD, "80");
+  assert.equal(next.ss[0].set.aTE, "80");
+  assert.equal(next.ss[0].set.aD, undefined);
+  assert.equal(next.ss[0].set.aT, undefined);
+});
+
+test("migração da altura não sobrescreve canto que já tem valor e é idempotente", () => {
+  const once = migrate({
+    ss: [{ id: 1, set: { aD: "70", aDD: "71", aT: "80" }, final: {}, laps: [] }],
+    cur: 1,
+  });
+  assert.equal(once.ss[0].set.aDD, "71");
+  assert.equal(once.ss[0].set.aDE, "70");
+  assert.equal(once.ss[0].set.aTD, "80");
+  assert.equal(once.ss[0].set.aTE, "80");
+  const twice = migrate(JSON.parse(JSON.stringify(once)));
+  assert.deepEqual(twice.ss[0].set, once.ss[0].set);
 });
