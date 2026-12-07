@@ -36,7 +36,7 @@ test("caderno no navegador: setup, delta, importação e volta manual", { timeou
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
     await page.evaluate(() => {
       localStorage.setItem("slt1", JSON.stringify({
-        ss: [{ id: 1, name: "Saída 1", set: { pDD: "18,5", aD: "70" }, notes: "manhã", laps: [] }],
+        ss: [{ id: 1, name: "Saída 1", set: { pDD: "18,5", aD: "70", vD: "2", vT: "3" }, notes: "manhã", laps: [] }],
         cur: 1,
       }));
     });
@@ -55,6 +55,23 @@ test("caderno no navegador: setup, delta, importação e volta manual", { timeou
     assert.match(altura, /Diant\. dir\./);
     assert.match(altura, /Tras\. esq\./);
     assert.match(altura, /Tras\. dir\./);
+    assert.equal(await page.$eval("#vDD", (el) => el.value), "2");
+    assert.equal(await page.$eval("#vDE", (el) => el.value), "2");
+    assert.equal(await page.$eval("#vTD", (el) => el.value), "3");
+    assert.equal(await page.$eval("#vTE", (el) => el.value), "3");
+    assert.equal(await page.$("#vD"), null);
+    assert.equal(await page.$eval("#cross", (el) => el.value), "–");
+    assert.equal(await page.$eval("#pesoTotal", (el) => el.value), "–");
+    assert.equal(await page.$eval("#cross", (el) => el.readOnly), true);
+    assert.equal(await page.$eval("#pesoTotal", (el) => el.readOnly), true);
+    for (const [id, v] of [["#wDE", "240"], ["#wDD", "270"], ["#wTE", "250"], ["#wTD", "240"]]) {
+      await page.click(id, { clickCount: 3 });
+      await page.type(id, v);
+    }
+    await page.waitForFunction(() => document.querySelector("#cross").value === "52,0%");
+    await page.click("#piloto", { clickCount: 3 });
+    await page.type("#piloto", "75");
+    await page.waitForFunction(() => document.querySelector("#pesoTotal").value === "1075");
     assert.equal(await page.$eval("#nt", (el) => el.value), "manhã");
     assert.equal(await page.$eval("[data-section=inicial]", (el) => el.textContent.includes("Temperatura")), false);
     assert.match(await page.$eval("[data-section=final]", (el) => el.textContent), /Temperatura \(°C\)/);

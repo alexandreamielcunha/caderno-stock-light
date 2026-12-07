@@ -26,7 +26,7 @@ O setup não é preenchido pela cronometragem.
 
 ## Setup
 
-O bloco que já existia é o **Setup inicial**. Antes dos pneus ficam **Set** (qual jogo está no carro) e **Voltas** (quantas voltas aquele jogo já tem). Saída nova copia o Set e, se o jogo for o mesmo, preenche Voltas com o valor anterior mais as voltas da saída que acabou. O restante do acerto também é copiado da saída anterior. A altura do setup inicial é por canto (dianteira e traseira, esquerda e direita). Caderno antigo, com só dianteira e traseira, copia o valor para os dois lados. O **Setup final** começa vazio e guarda as quatro pressões de chegada, com o Δ contra a saída, e a temperatura de cada pneu em °C. Caderno antigo, guardado em `slt1`, ganha o final vazio sem perder volta nem acerto.
+O bloco que já existia é o **Setup inicial**. Antes dos pneus ficam **Set** (qual jogo está no carro) e **Voltas** (quantas voltas aquele jogo já tem). Saída nova copia o Set e, se o jogo for o mesmo, preenche Voltas com o valor anterior mais as voltas da saída que acabou. O restante do acerto também é copiado da saída anterior. A altura e a convergência do setup inicial são por canto (dianteira e traseira, esquerda e direita). Caderno antigo, com só dianteira e traseira, copia o valor para os dois lados. O bloco de peso tem os quatro cantos (kg), o Cross calculado ((DD + TE) / soma × 100; 50,0% é equilibrado), o peso do piloto e o peso total (carro + piloto). O **Setup final** começa vazio e guarda as quatro pressões de chegada, com o Δ contra a saída, e a temperatura de cada pneu em °C. Caderno antigo, guardado em `slt1`, ganha o final vazio sem perder volta nem acerto.
 
 ## Sincronização entre aparelhos
 
