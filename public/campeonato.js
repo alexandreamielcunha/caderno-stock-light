@@ -53,7 +53,6 @@ function renderTable(s) {
     return `<tr data-n="${esc(r.number)}" class="${r.rkl ? "rkl" : ""}${r.extra ? " extra" : ""}"><td>${r.rank}</td><td>${esc(r.name)}${r.extra ? ' <span class="mut" title="Fora da planilha: entra com 0 ponto antes da etapa">*</span>' : ""}</td><td>${r.roundPts}</td><td class="fin">${r.final}</td><td>${delta(r.delta)}</td><td>${r.total}</td><td>${fmtGap(r.gapLeader)}</td><td>${fmtGap(r.gapAhead)}</td><td>${esc(r.number)}</td><td class="mut">${r.before}</td><td class="mut">${provas}</td></tr>`;
   }).join("");
   $("table").innerHTML = head + body;
-  $("teams").innerHTML = "<tr><th>Pos</th><th>Equipe</th><th>Etapa</th><th>Total</th><th>Carros</th><th>Antes</th><th>Provas</th></tr>" + s.teams.map((t) => `<tr><td>${t.rank}</td><td>${esc(t.name)}</td><td>${t.racePts}</td><td class="fin">${t.total}</td><td class="mut">${t.members.map((m) => "#" + esc(m.number)).join(" + ")}</td><td class="mut">${t.before}</td><td class="mut">${t.byRace.map((v) => (v == null ? "–" : v)).join(" · ")}</td></tr>`).join("");
 }
 
 function renderMapping(s) {
@@ -80,7 +79,6 @@ function renderAdmin(s) {
     settingsLoaded = true;
     $("noscore").value = (s.settings.noScore || []).join(", ");
     $("shift").checked = !!s.settings.shift;
-    $("teamsbefore").innerHTML = s.teams.map((t) => `<div><label for="tb-${esc(t.name)}">${esc(t.name)} (pontos antes)</label><input id="tb-${esc(t.name)}" data-team="${esc(t.name)}" inputmode="numeric" value="${t.before || ""}" autocomplete="off"></div>`).join("");
   }
 }
 
@@ -145,11 +143,9 @@ document.addEventListener("click", async (e) => {
       $("adminmsg").textContent = error.message;
     }
   } else if (t.id === "savesettings") {
-    const teamsBefore = {};
-    document.querySelectorAll("[data-team]").forEach((el) => { if (el.value.trim() !== "") teamsBefore[el.dataset.team] = Number(el.value.replace(",", ".")); });
     $("adminmsg").textContent = "Salvando…";
     try {
-      await post("/api/campeonato/settings", { noScore: $("noscore").value.split(/[\s,;]+/).filter(Boolean), shift: $("shift").checked, teamsBefore });
+      await post("/api/campeonato/settings", { noScore: $("noscore").value.split(/[\s,;]+/).filter(Boolean), shift: $("shift").checked });
       $("adminmsg").textContent = "Ajustes salvos.";
       load();
     } catch (error) {

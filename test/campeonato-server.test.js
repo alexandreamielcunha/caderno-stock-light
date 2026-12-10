@@ -48,7 +48,7 @@ test("tabela ao vivo é pública e usa a ordem da cronometragem", async () => {
     assert.ok(snap.notes.some((n) => n.includes("Fora da planilha")));
     assert.ok(snap.notes.some((n) => n.includes("75%")), "aviso de voltas incompletas");
     assert.equal(snap.rows.some((r) => "prior" in r), false);
-    assert.equal(snap.teams.length, 6);
+    assert.equal(snap.teams, undefined, "sem pontuação por equipe");
   } finally {
     t.close();
   }
@@ -99,16 +99,14 @@ test("ordem manual (punições) vale no lugar da ao vivo e não aceita número r
   }
 });
 
-test("configurações: só com chave; não pontuam e equipes anteriores", async () => {
+test("configurações: só com chave; não pontuam", async () => {
   const t = await boot();
   try {
     assert.equal((await t.post("/api/campeonato/settings", { noScore: ["28"] }, "errada")).status, 401);
     assert.equal((await t.post("/api/campeonato/settings", { noScore: ["a b"] })).status, 400);
-    assert.equal((await t.post("/api/campeonato/settings", { teamsBefore: { Inexistente: 5 } })).status, 400);
-    assert.equal((await t.post("/api/campeonato/settings", { noScore: ["28"], teamsBefore: { SG28: 100 } })).status, 200);
+    assert.equal((await t.post("/api/campeonato/settings", { noScore: ["28"] })).status, 200);
     const snap = await t.get("/api/campeonato");
     assert.equal(snap.rows.find((r) => r.key === "x:28").race[1], 0);
-    assert.equal(snap.teams.find((r) => r.name === "SG28").before, 100);
   } finally {
     t.close();
   }
@@ -146,7 +144,12 @@ test("exporta .xlsx no formato da planilha: P1 travada em 17a, P2 ao vivo em POS
     assert.match(cell("AA7"), /INDEX\(\$AN\$3:\$AP\$22,Z7,2\)/);
     assert.match(cell("AA7"), /<v>312<\/v>/); // 252 + 30 + 30
     assert.match(cell("AB7"), /t="array"[^>]*>.*HSTACK\(E7:S7,V7\)/);
-    assert.match(cell("AH5"), /SUM\(V7:X7\)/);
+    // Colunas de equipes AE:AH iguais às da planilha original
+    const orig = await JSZip.loadAsync(Buffer.from((await readFile(new URL("../server/campeonato-template.xlsx.b64", import.meta.url), "utf8")).trim(), "base64"));
+    const oxml = await orig.file("xl/worksheets/sheet1.xml").async("string");
+    const teamCells = (s) => (s.match(/<c r="A[D-L]\d+"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).join("\n");
+    assert.ok(teamCells(oxml).length > 0);
+    assert.equal(teamCells(xml), teamCells(oxml));
     // Convidado fora da planilha entra na primeira linha livre (24) com zeros antes da etapa
     assert.match(cell("C24"), /<v>28<\/v>/);
     assert.match(cell("D24"), /C\. SG/);

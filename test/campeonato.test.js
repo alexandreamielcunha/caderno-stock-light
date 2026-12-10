@@ -19,9 +19,8 @@ test("tabela de pontos do Art. 5.22 até o 20º, P3 diferente e zero depois", ()
   assert.equal(BASE.table[1].length, 20);
 });
 
-test("a planilha-base tem 21 pilotos, 6 equipes e a pontuação final bate com a da planilha", () => {
+test("a planilha-base tem 21 pilotos e a pontuação final bate com a da planilha", () => {
   assert.equal(BASE.drivers.length, 21);
-  assert.equal(BASE.teams.length, 6);
   const cs = computeChampionship({ base: BASE });
   const top = cs.rows.slice(0, 5).map((r) => [r.number, r.final]);
   assert.deepEqual(top, [["7", 398], ["98", 282], ["218", 261], ["77", 256], ["33", 252]]);
@@ -164,15 +163,6 @@ test("desempate: mesmos pontos, decide pontos sem descartes e depois as vitória
   const cs = computeChampionship({ base, locks: { 1: { results } } });
   assert.equal(cs.rows[0].key, "2");
   assert.equal(smallestSum([5, 1, 9, 3]), 4);
-});
-
-test("equipes: soma da etapa dos dois carros definidos na planilha", () => {
-  const res = raceResults(BASE, [{ number: "7", name: "G.Koenigkan", position: 1, laps: 5 }, { number: "12", name: "F.Filho", position: 3, laps: 5 }], { race: 1 });
-  const cs = computeChampionship({ base: BASE, live: { race: 1, results: res }, teamsBefore: { SG28: 100 } });
-  const sg28 = cs.teams.find((t) => t.name === "SG28");
-  assert.equal(sg28.racePts, 30 + 22);
-  assert.equal(sg28.total, 152);
-  assert.equal(sg28.rank, 1);
 });
 
 test("carros da RKL em destaque", () => {
