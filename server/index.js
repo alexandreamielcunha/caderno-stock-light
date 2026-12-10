@@ -7,6 +7,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { cleanRecord } from "../lib/sync.js";
 import { setLiveStore } from "./griiip.js";
 import { catalog, sessionDetail, sessionLaps } from "./sessions.js";
+import { createCampeonato } from "./campeonato.js";
 import { openStoreFromEnv } from "./store.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -138,11 +139,61 @@ async function handleSync(req, res, { store, syncKey }) {
   send(res, 200, { epoch, rev: changes.rev, serverTime: Date.now(), records: changes.records });
 }
 
-export function createApp({ store = null, syncKey = () => process.env.SYNC_KEY || "" } = {}) {
+/** Rotas de escrita do campeonato: exigem a chave da equipe. Devolve o corpo JSON ou null se já respondeu. */
+async function guardedBody(req, res, syncKey) {
+  if (req.method !== "POST") {
+    send(res, 405, { error: "Use POST" });
+    return null;
+  }
+  const expected = syncKey();
+  if (!expected) {
+    send(res, 503, { error: "Chave da equipe não configurada" });
+    return null;
+  }
+  if (!keyOk(req.headers["x-sync-key"], expected)) {
+    send(res, 401, { error: "Chave inválida" });
+    return null;
+  }
+  try {
+    return JSON.parse((await readBody(req)) || "{}");
+  } catch (error) {
+    send(res, error.status || 400, { error: error.status ? error.message : "JSON inválido" });
+    return null;
+  }
+}
+
+export function createApp({ store = null, syncKey = () => process.env.SYNC_KEY || "", championship = null } = {}) {
   if (store) setLiveStore(store);
+  const champ = championship || createCampeonato({ store });
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url || "/", "http://localhost");
+      if (url.pathname === "/api/campeonato") {
+        const snap = await champ.snapshot({ race: url.searchParams.get("race"), session: url.searchParams.get("session") || "" });
+        send(res, 200, champ.publicView(snap));
+        return;
+      }
+      if (url.pathname === "/api/campeonato.xlsx") {
+        const file = await champ.xlsx({ race: url.searchParams.get("race"), session: url.searchParams.get("session") || "" });
+        res.writeHead(200, {
+          "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-disposition": 'attachment; filename="campeonato-stock-light-2026.xlsx"',
+          "cache-control": "no-store",
+        });
+        res.end(file);
+        return;
+      }
+      if (url.pathname === "/api/campeonato/lock" || url.pathname === "/api/campeonato/unlock" || url.pathname === "/api/campeonato/settings") {
+        const body = await guardedBody(req, res, syncKey);
+        if (!body) return;
+        const out = url.pathname.endsWith("/lock") ? await champ.lock(body) : url.pathname.endsWith("/unlock") ? await champ.unlock(body) : await champ.updateSettings(body);
+        send(res, out.status, out.body);
+        return;
+      }
+      if (url.pathname === "/campeonato") {
+        await serveStatic(res, PUBLIC, "campeonato.html");
+        return;
+      }
       if (url.pathname === "/api/health") {
         send(res, 200, { ok: true, sync: !!store && !!syncKey() });
         return;
