@@ -54,7 +54,7 @@ Há `Dockerfile` e `Procfile` para Render, Railway, Fly ou um VPS.
 
 ## Campeonato ao vivo
 
-Página pública `/campeonato` (somente leitura): lê a ordem da corrida na cronometragem (Griiip, séries 276) a cada 5 s e mostra o campeonato se a prova acabasse agora: posição, piloto, pontos da etapa, total final (após descartes), ganho ou perda de posição e distância para o líder e para o da frente. Os carros da RKL (#17, #98, #63, #14, #28 e #52) ficam em destaque. Também mostra as provas travadas e o mapeamento carro a carro. A pontuação por equipes não é usada.
+Página pública `/campeonato` (somente leitura): lê a ordem da corrida na cronometragem (Griiip, séries 276) a cada 5 s e mostra o campeonato se a prova acabasse agora: posição, piloto, pontos da etapa, total final (após descartes), ganho ou perda de posição e distância para o líder e para o da frente. Os carros da RKL (#17, #98, #63, #14 e #28) ficam em destaque. Também mostra as provas travadas e o mapeamento carro a carro. A pontuação por equipes não é usada.
 
 - **Base:** `server/campeonato-base.json`, gerada da planilha “Pontuacao 2026” (pontos antes da etapa e a tabela de pontos até o 20º).
 - **Regras:** Art. 5.22 (pontos por posição; P3 tem tabela própria), Art. 5.23 (descarta as duas piores; Endurance, P2 e P3 da última etapa não entram), Art. 5.25 (desempate), Art. 5.26 (75% das voltas do vencedor) e Arts. 4.4, 4.5 e 4.6 (convidados e substitutos não pontuam).

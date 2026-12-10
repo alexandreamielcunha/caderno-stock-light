@@ -34,7 +34,7 @@ test("página do campeonato no celular: tabela, destaque RKL, travar com a chave
     const rows = await page.$$eval("#table tr", (trs) => trs.length - 1);
     assert.equal(rows, 22); // 21 da planilha + C. SG (#28)
     const rkl = await page.$$eval("#table tr.rkl", (trs) => trs.map((tr) => tr.dataset.n).sort());
-    assert.deepEqual(rkl, ["14", "17", "28", "52", "63", "98"]);
+    assert.deepEqual(rkl, ["14", "17", "28", "63", "98"]);
     assert.match(await page.$eval("#live", (el) => el.textContent), /P1 ao vivo · 14 carros/);
     assert.equal(await page.$("#teams"), null, "sem tabela de equipes");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

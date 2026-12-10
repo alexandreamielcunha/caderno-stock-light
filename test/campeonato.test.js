@@ -166,5 +166,5 @@ test("desempate: mesmos pontos, decide pontos sem descartes e depois as vitória
 });
 
 test("carros da RKL em destaque", () => {
-  assert.deepEqual(RKL, ["17", "98", "63", "14", "28", "52"]);
+  assert.deepEqual(RKL, ["17", "98", "63", "14", "28"]);
 });
