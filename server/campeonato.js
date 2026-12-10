@@ -7,7 +7,7 @@ import { buildChampionshipXlsx } from "./campeonato-xlsx.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const BASE = JSON.parse(readFileSync(join(HERE, "campeonato-base.json"), "utf8"));
-const DEFAULT_SETTINGS = { noScore: [], shift: false, aliases: {}, teamsBefore: {} };
+const DEFAULT_SETTINGS = { noScore: [], shift: false, aliases: {} };
 
 export const RULES = [
   "Pontos por posição (Art. 5.22): P1 e P2 30-26-22-19-17-15-14-13-12-11-10-9-8-7-6-5-4-3-2-1; P3 24-20-18-17-16-15-14-13-12-11-10-9-8-7-6-5-4-3-2-1. Do 21º em diante, zero.",
@@ -81,7 +81,7 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
     return RACES.find((r) => !locks[r]) || 3;
   }
 
-  /** Estado completo da tela (e do export): tabela projetada, equipes, avisos. */
+  /** Estado completo da tela (e do export): tabela projetada, avisos. */
   async function snapshot({ race, session } = {}) {
     const { locks, settings, persisted } = await loadState();
     const raceNo = pickRace(race, locks);
@@ -97,7 +97,7 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
     for (const r of RACES) {
       if (r < raceNo && !locks[r]) notes.push(`P${r} ainda não foi travada: os pontos dela não entram na tabela.`);
     }
-    const cs = computeChampionship({ base: BASE, locks, live, teamsBefore: settings.teamsBefore });
+    const cs = computeChampionship({ base: BASE, locks, live });
     const mapping = (live?.results || []).map((r) => ({ number: r.number, name: r.name, key: r.key, kind: r.kind, note: r.note, position: r.position, laps: r.laps, scores: r.scores, reason: r.reason }));
     const extras = mapping.filter((m) => m.kind === "extra");
     const byName = mapping.filter((m) => m.kind === "nome" || m.kind === "alias");
@@ -119,7 +119,6 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
         : null,
       sources: cs.sources,
       rows: cs.rows,
-      teams: cs.teams,
       notes,
       absent,
       mapping,
@@ -189,12 +188,6 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
       const entries = Object.entries(body.aliases || {});
       if (entries.length > 40 || !entries.every(([k, v]) => num.test(k) && num.test(String(v)))) return { status: 400, body: { error: "aliases inválido" } };
       settings.aliases = Object.fromEntries(entries.map(([k, v]) => [k, String(v)]));
-    }
-    if (body.teamsBefore !== undefined) {
-      const names = new Set(BASE.teams.map((t) => t.name));
-      const entries = Object.entries(body.teamsBefore || {});
-      if (!entries.every(([k, v]) => names.has(k) && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) < 10000)) return { status: 400, body: { error: "teamsBefore inválido" } };
-      settings.teamsBefore = Object.fromEntries(entries.map(([k, v]) => [k, Number(v)]));
     }
     await saveSettings(settings);
     return { status: 200, body: { ok: true, settings } };

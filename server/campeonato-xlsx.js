@@ -59,7 +59,7 @@ function cloneRow(xml, fromRow, toRow) {
 /**
  * Monta o .xlsx no formato da planilha do Alexandre (aba "Pontuacao 2026"):
  * 17a/18a/19a recebem os pontos das provas travadas; a prova ao vivo entra por POSIÇÃO CORRIDA (Z) e
- * PONTUAÇÃO TOTAL (AA); a tabela de pontos vai até o 20º. Fórmulas Y, AB, AC e AH ficam como no modelo.
+ * PONTUAÇÃO TOTAL (AA); a tabela de pontos vai até o 20º. Fórmulas Y, AB e AC ficam como no modelo; as colunas de equipes (AE:AH) não são alteradas.
  */
 export async function buildChampionshipXlsx(snap) {
   const zip = await JSZip.loadAsync(await loadTemplate());
@@ -86,7 +86,6 @@ export async function buildChampionshipXlsx(snap) {
   const lastRow = Math.max(LAST_TEMPLATE_ROW, nextExtra - 1);
   if (lastRow > LAST_TEMPLATE_ROW) xml = xml.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="B1:AP${lastRow}"/>`);
 
-  const teamPts = new Map();
   for (const r of snap.rows) {
     const rowNo = rowOf.get(r.key);
     if (!rowNo) continue;
@@ -97,7 +96,6 @@ export async function buildChampionshipXlsx(snap) {
     const AA = Y + livePts;
     const AB = r.discards;
     const AC = AA - AB;
-    teamPts.set(r.key, { locked: sum(locked.map((x) => x ?? 0)), live: livePts });
     xml = setCell(xml, `B${rowNo}`, { v: r.rank });
     if (r.extra) {
       xml = setCell(xml, `C${rowNo}`, { v: /^\d+$/.test(r.number) ? r.number : null, str: /^\d+$/.test(r.number) ? null : r.number });
@@ -113,15 +111,7 @@ export async function buildChampionshipXlsx(snap) {
     xml = setCell(xml, `AB${rowNo}`, { f: `SUM(SMALL(_xlfn.HSTACK(E${rowNo}:S${rowNo},${candidate}),{1;2}))`, v: AB, array: true });
     xml = setCell(xml, `AC${rowNo}`, { f: `AA${rowNo}-AB${rowNo}`, v: AC });
   }
-  // Equipes: AG = pontos anteriores informados; AH soma as provas travadas e a prova ao vivo dos dois carros.
-  for (const t of snap.teams) {
-    const rowNo = t.row;
-    const rows = t.cars.map((n) => rowOf.get(n)).filter(Boolean);
-    const parts = rows.map((r) => `SUM(V${r}:X${r})+(AA${r}-Y${r})`).join("+");
-    xml = setCell(xml, `AE${rowNo}`, { v: t.rank });
-    xml = setCell(xml, `AG${rowNo}`, t.before ? { v: t.before } : {});
-    xml = setCell(xml, `AH${rowNo}`, { f: `AG${rowNo}+${parts || "0"}`, v: t.total });
-  }
+  // Colunas de equipes (AE:AH) ficam exatamente como na planilha original do Alexandre.
   zip.file(sheetPath, xml);
 
   // O Excel recalcula tudo ao abrir; sem calcChain ele reconstrói a ordem de cálculo sozinho.
