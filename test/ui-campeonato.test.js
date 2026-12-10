@@ -36,7 +36,7 @@ test("página do campeonato no celular: tabela, destaque RKL, travar com a chave
     const rkl = await page.$$eval("#table tr.rkl", (trs) => trs.map((tr) => tr.dataset.n).sort());
     assert.deepEqual(rkl, ["14", "17", "28", "52", "63", "98"]);
     assert.match(await page.$eval("#live", (el) => el.textContent), /P1 ao vivo · 14 carros/);
-    assert.equal(await page.$eval("#teams", (el) => el.rows.length - 1), 6);
+    assert.equal(await page.$("#teams"), null, "sem tabela de equipes");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, "a página não rola de lado (só a tabela): " + overflow);
     await page.screenshot({ path: "/tmp/campeonato-mobile.png", fullPage: true });
