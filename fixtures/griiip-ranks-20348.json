@@ -1,0 +1,571 @@
+{
+ "note": "Recorte real do bootstrap Griiip da sessão 20348 (Stock Light, Treino Oficial Rookie, Interlagos, 10/12/2026): participantes, posições (ranks) e voltas.",
+ "sessionId": 20348,
+ "sessionInfo": {
+  "sessionName": "Treino Oficial - Rookie",
+  "isStarted": true,
+  "hasSeenChequered": true,
+  "isRaceSession": false,
+  "sessionType": "Practice",
+  "seriesName": "Stock Light"
+ },
+ "participants": [
+  {
+   "displayName": "G.Koenigkan",
+   "teamName": null,
+   "pid": 431000,
+   "carNumber": "1",
+   "sid": 20348
+  },
+  {
+   "displayName": "F.Filho",
+   "teamName": "RTR SPORT TEAM",
+   "pid": 430988,
+   "carNumber": "12",
+   "sid": 20348
+  },
+  {
+   "displayName": "E.Nienkotter",
+   "teamName": "SG28 BY RKL",
+   "pid": 430989,
+   "carNumber": "14",
+   "sid": 20348
+  },
+  {
+   "displayName": "L.Moura",
+   "teamName": "W2 RACING",
+   "pid": 430990,
+   "carNumber": "15",
+   "sid": 20348
+  },
+  {
+   "displayName": "J.Berlanda",
+   "teamName": "SG28 BY RKL",
+   "pid": 430991,
+   "carNumber": "17",
+   "sid": 20348
+  },
+  {
+   "displayName": "C. SG",
+   "teamName": null,
+   "pid": 430992,
+   "carNumber": "28",
+   "sid": 20348
+  },
+  {
+   "displayName": "V.Tieri",
+   "teamName": "W2 RACING",
+   "pid": 430993,
+   "carNumber": "33",
+   "sid": 20348
+  },
+  {
+   "displayName": "C.GOMES",
+   "teamName": null,
+   "pid": 430994,
+   "carNumber": "52",
+   "sid": 20348
+  },
+  {
+   "displayName": "L.Trombini",
+   "teamName": "SG28 BY RKL",
+   "pid": 430995,
+   "carNumber": "63",
+   "sid": 20348
+  },
+  {
+   "displayName": "J.Bortoluzzi",
+   "teamName": "GARRA RACING",
+   "pid": 430996,
+   "carNumber": "80",
+   "sid": 20348
+  },
+  {
+   "displayName": "A.Sangalli",
+   "teamName": "CAR RACING",
+   "pid": 430997,
+   "carNumber": "88",
+   "sid": 20348
+  },
+  {
+   "displayName": "E.Falquete",
+   "teamName": "MFORCE",
+   "pid": 430998,
+   "carNumber": "99",
+   "sid": 20348
+  },
+  {
+   "displayName": "A.Bastos",
+   "teamName": "CAR RACING",
+   "pid": 430999,
+   "carNumber": "116",
+   "sid": 20348
+  },
+  {
+   "displayName": "K. Magno",
+   "teamName": null,
+   "pid": 431028,
+   "carNumber": "25",
+   "sid": 20348
+  }
+ ],
+ "ranks": [
+  {
+   "overallPosition": 1,
+   "position": 1,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:24:14.423+00:00",
+   "elapsedTimeMillis": 1266947,
+   "sid": 20348,
+   "pid": 430993,
+   "carNumber": "33",
+   "classId": ""
+  },
+  {
+   "overallPosition": 2,
+   "position": 2,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 430990,
+   "carNumber": "15",
+   "classId": ""
+  },
+  {
+   "overallPosition": 3,
+   "position": 3,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 430999,
+   "carNumber": "116",
+   "classId": ""
+  },
+  {
+   "overallPosition": 4,
+   "position": 4,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 430988,
+   "carNumber": "12",
+   "classId": ""
+  },
+  {
+   "overallPosition": 5,
+   "position": 5,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 430995,
+   "carNumber": "63",
+   "classId": ""
+  },
+  {
+   "overallPosition": 6,
+   "position": 6,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 431028,
+   "carNumber": "25",
+   "classId": ""
+  },
+  {
+   "overallPosition": 7,
+   "position": 7,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 430989,
+   "carNumber": "14",
+   "classId": ""
+  },
+  {
+   "overallPosition": 8,
+   "position": 8,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 430991,
+   "carNumber": "17",
+   "classId": ""
+  },
+  {
+   "overallPosition": 9,
+   "position": 9,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 430992,
+   "carNumber": "28",
+   "classId": ""
+  },
+  {
+   "overallPosition": 10,
+   "position": 10,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 430997,
+   "carNumber": "88",
+   "classId": ""
+  },
+  {
+   "overallPosition": 11,
+   "position": 11,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:29:25.381+00:00",
+   "elapsedTimeMillis": 1577905,
+   "sid": 20348,
+   "pid": 430998,
+   "carNumber": "99",
+   "classId": ""
+  },
+  {
+   "overallPosition": 12,
+   "position": 12,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:25:28.906+00:00",
+   "elapsedTimeMillis": 1341430,
+   "sid": 20348,
+   "pid": 431000,
+   "carNumber": "1",
+   "classId": ""
+  },
+  {
+   "overallPosition": 13,
+   "position": 13,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:20:17.033+00:00",
+   "elapsedTimeMillis": 1029557,
+   "sid": 20348,
+   "pid": 430994,
+   "carNumber": "52",
+   "classId": ""
+  },
+  {
+   "overallPosition": 14,
+   "position": 14,
+   "isDeleted": false,
+   "ts": "2026-12-10T19:18:57.71+00:00",
+   "elapsedTimeMillis": 950234,
+   "sid": 20348,
+   "pid": 430996,
+   "carNumber": "80",
+   "classId": ""
+  }
+ ],
+ "laps": [
+  {
+   "lapNumber": 2,
+   "lapTimeMillis": 125310,
+   "pid": 430997,
+   "carNumber": "88",
+   "ts": "2026-12-10T19:09:48.865+00:00"
+  },
+  {
+   "lapNumber": 1,
+   "lapTimeMillis": 114661,
+   "pid": 430997,
+   "carNumber": "88",
+   "ts": "2026-12-10T19:09:38.816+00:00"
+  },
+  {
+   "lapNumber": 12,
+   "lapTimeMillis": 104197,
+   "pid": 430999,
+   "carNumber": "116",
+   "ts": "2026-12-10T19:27:25.065+00:00"
+  },
+  {
+   "lapNumber": 11,
+   "lapTimeMillis": 104513,
+   "pid": 430999,
+   "carNumber": "116",
+   "ts": "2026-12-10T19:27:25.065+00:00"
+  },
+  {
+   "lapNumber": 10,
+   "lapTimeMillis": 105096,
+   "pid": 430999,
+   "carNumber": "116",
+   "ts": "2026-12-10T19:25:40.868+00:00"
+  },
+  {
+   "lapNumber": 9,
+   "lapTimeMillis": 105700,
+   "pid": 430999,
+   "carNumber": "116",
+   "ts": "2026-12-10T19:23:56.355+00:00"
+  },
+  {
+   "lapNumber": 8,
+   "lapTimeMillis": 105783,
+   "pid": 430999,
+   "carNumber": "116",
+   "ts": "2026-12-10T19:22:11.259+00:00"
+  },
+  {
+   "lapNumber": 7,
+   "lapTimeMillis": 106376,
+   "pid": 430988,
+   "carNumber": "12",
+   "ts": "2026-12-10T19:29:16.278+00:00"
+  },
+  {
+   "lapNumber": 6,
+   "lapTimeMillis": 105279,
+   "pid": 430988,
+   "carNumber": "12",
+   "ts": "2026-12-10T19:27:29.902+00:00"
+  },
+  {
+   "lapNumber": 5,
+   "lapTimeMillis": 106930,
+   "pid": 430988,
+   "carNumber": "12",
+   "ts": "2026-12-10T19:27:29.902+00:00"
+  },
+  {
+   "lapNumber": 4,
+   "lapTimeMillis": 266810,
+   "pid": 430988,
+   "carNumber": "12",
+   "ts": "2026-12-10T19:23:57.693+00:00"
+  },
+  {
+   "lapNumber": 3,
+   "lapTimeMillis": 123332,
+   "pid": 430988,
+   "carNumber": "12",
+   "ts": "2026-12-10T19:19:30.883+00:00"
+  },
+  {
+   "lapNumber": 1,
+   "lapTimeMillis": 129044,
+   "pid": 430998,
+   "carNumber": "99",
+   "ts": "2026-12-10T19:16:24.325+00:00"
+  },
+  {
+   "lapNumber": 7,
+   "lapTimeMillis": 103593,
+   "pid": 430993,
+   "carNumber": "33",
+   "ts": "2026-12-10T19:29:25.381+00:00"
+  },
+  {
+   "lapNumber": 6,
+   "lapTimeMillis": 103634,
+   "pid": 430993,
+   "carNumber": "33",
+   "ts": "2026-12-10T19:29:25.381+00:00"
+  },
+  {
+   "lapNumber": 5,
+   "lapTimeMillis": 103731,
+   "pid": 430993,
+   "carNumber": "33",
+   "ts": "2026-12-10T19:27:41.788+00:00"
+  },
+  {
+   "lapNumber": 4,
+   "lapTimeMillis": 104383,
+   "pid": 430993,
+   "carNumber": "33",
+   "ts": "2026-12-10T19:25:58.154+00:00"
+  },
+  {
+   "lapNumber": 3,
+   "lapTimeMillis": 105179,
+   "pid": 430993,
+   "carNumber": "33",
+   "ts": "2026-12-10T19:24:14.423+00:00"
+  },
+  {
+   "lapNumber": 7,
+   "lapTimeMillis": 104336,
+   "pid": 430990,
+   "carNumber": "15",
+   "ts": "2026-12-10T19:29:29.33+00:00"
+  },
+  {
+   "lapNumber": 6,
+   "lapTimeMillis": 104172,
+   "pid": 430990,
+   "carNumber": "15",
+   "ts": "2026-12-10T19:27:44.994+00:00"
+  },
+  {
+   "lapNumber": 5,
+   "lapTimeMillis": 104475,
+   "pid": 430990,
+   "carNumber": "15",
+   "ts": "2026-12-10T19:27:44.994+00:00"
+  },
+  {
+   "lapNumber": 4,
+   "lapTimeMillis": 104835,
+   "pid": 430990,
+   "carNumber": "15",
+   "ts": "2026-12-10T19:26:00.822+00:00"
+  },
+  {
+   "lapNumber": 3,
+   "lapTimeMillis": 105660,
+   "pid": 430990,
+   "carNumber": "15",
+   "ts": "2026-12-10T19:24:16.347+00:00"
+  },
+  {
+   "lapNumber": 5,
+   "lapTimeMillis": 105474,
+   "pid": 430995,
+   "carNumber": "63",
+   "ts": "2026-12-10T19:27:24.85+00:00"
+  },
+  {
+   "lapNumber": 4,
+   "lapTimeMillis": 105632,
+   "pid": 430995,
+   "carNumber": "63",
+   "ts": "2026-12-10T19:27:24.85+00:00"
+  },
+  {
+   "lapNumber": 3,
+   "lapTimeMillis": 105874,
+   "pid": 430995,
+   "carNumber": "63",
+   "ts": "2026-12-10T19:25:39.376+00:00"
+  },
+  {
+   "lapNumber": 2,
+   "lapTimeMillis": 110837,
+   "pid": 430995,
+   "carNumber": "63",
+   "ts": "2026-12-10T19:22:07.87+00:00"
+  },
+  {
+   "lapNumber": 1,
+   "lapTimeMillis": 109981,
+   "pid": 430995,
+   "carNumber": "63",
+   "ts": "2026-12-10T19:23:53.744+00:00"
+  },
+  {
+   "lapNumber": 5,
+   "lapTimeMillis": 106022,
+   "pid": 430989,
+   "carNumber": "14",
+   "ts": "2026-12-10T19:28:26.354+00:00"
+  },
+  {
+   "lapNumber": 4,
+   "lapTimeMillis": 106274,
+   "pid": 430989,
+   "carNumber": "14",
+   "ts": "2026-12-10T19:28:26.354+00:00"
+  },
+  {
+   "lapNumber": 3,
+   "lapTimeMillis": 106888,
+   "pid": 430989,
+   "carNumber": "14",
+   "ts": "2026-12-10T19:26:40.332+00:00"
+  },
+  {
+   "lapNumber": 2,
+   "lapTimeMillis": 108058,
+   "pid": 430989,
+   "carNumber": "14",
+   "ts": "2026-12-10T19:24:54.058+00:00"
+  },
+  {
+   "lapNumber": 1,
+   "lapTimeMillis": 110575,
+   "pid": 430989,
+   "carNumber": "14",
+   "ts": "2026-12-10T19:23:07.17+00:00"
+  },
+  {
+   "lapNumber": 5,
+   "lapTimeMillis": 105505,
+   "pid": 431028,
+   "carNumber": "25",
+   "ts": "2026-12-10T19:28:29.189+00:00"
+  },
+  {
+   "lapNumber": 4,
+   "lapTimeMillis": 106330,
+   "pid": 431028,
+   "carNumber": "25",
+   "ts": "2026-12-10T19:28:29.189+00:00"
+  },
+  {
+   "lapNumber": 3,
+   "lapTimeMillis": 106907,
+   "pid": 431028,
+   "carNumber": "25",
+   "ts": "2026-12-10T19:26:43.684+00:00"
+  },
+  {
+   "lapNumber": 2,
+   "lapTimeMillis": 108242,
+   "pid": 431028,
+   "carNumber": "25",
+   "ts": "2026-12-10T19:24:57.354+00:00"
+  },
+  {
+   "lapNumber": 1,
+   "lapTimeMillis": 112224,
+   "pid": 431028,
+   "carNumber": "25",
+   "ts": "2026-12-10T19:23:10.447+00:00"
+  },
+  {
+   "lapNumber": 3,
+   "lapTimeMillis": 137204,
+   "pid": 430991,
+   "carNumber": "17",
+   "ts": "2026-12-10T19:27:56.382+00:00"
+  },
+  {
+   "lapNumber": 2,
+   "lapTimeMillis": 108768,
+   "pid": 430991,
+   "carNumber": "17",
+   "ts": "2026-12-10T19:25:39.178+00:00"
+  },
+  {
+   "lapNumber": 1,
+   "lapTimeMillis": 109264,
+   "pid": 430991,
+   "carNumber": "17",
+   "ts": "2026-12-10T19:25:39.178+00:00"
+  },
+  {
+   "lapNumber": 2,
+   "lapTimeMillis": 111500,
+   "pid": 430992,
+   "carNumber": "28",
+   "ts": "2026-12-10T19:27:20.406+00:00"
+  },
+  {
+   "lapNumber": 1,
+   "lapTimeMillis": 112208,
+   "pid": 430992,
+   "carNumber": "28",
+   "ts": "2026-12-10T19:27:20.406+00:00"
+  }
+ ]
+}
