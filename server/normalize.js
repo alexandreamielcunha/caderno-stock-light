@@ -23,7 +23,7 @@ export function sameCar(a, b) {
 }
 
 export function blankState() {
-  return { participants: [], sectors: {}, laps: {}, pits: {}, info: null, updatedAt: null, error: null };
+  return { participants: [], sectors: {}, laps: {}, pits: {}, ranks: {}, info: null, updatedAt: null, error: null };
 }
 
 /** Junta uma janela do bootstrap na memória da sessão, sem apagar trecho já visto. */
@@ -45,6 +45,13 @@ export function mergeWindow(state, boot, extraPits = []) {
   for (const lap of asList(boot?.laps)) {
     if (lap.lapNumber == null) continue;
     next.laps[`${lap.pid}:${lap.lapNumber}`] = lap;
+  }
+  next.ranks = next.ranks || {};
+  for (const r of asList(boot?.ranks)) {
+    if (r.pid == null) continue;
+    const prev = next.ranks[r.pid];
+    if (prev && String(prev.ts) > String(r.ts)) continue;
+    next.ranks[r.pid] = { pid: r.pid, carNumber: String(r.carNumber ?? ""), position: r.position ?? r.overallPosition, isDeleted: !!r.isDeleted, ts: r.ts };
   }
   for (const pit of [...asList(boot?.pitIns), ...asList(extraPits)]) {
     if (pit.lapNumber == null) continue;
@@ -128,4 +135,37 @@ export function packCar(sessionId, carNumber, carName, laps, pitLaps, { markPart
     }
   }
   return { stints, excluded, partial, median: split.median, carName: carName || "" };
+}
+
+/**
+ * Classificação ao vivo a partir do estado capturado: posição de cada carro (ranks da Griiip),
+ * voltas completadas e se a captura das voltas é confiável (para a regra dos 75%).
+ */
+export function rankingFromState(state) {
+  const cars = carsFromState(state);
+  const byPid = new Map(cars.map((c) => [String(c.pid), c]));
+  const lapSets = new Map();
+  for (const lap of Object.values(state.laps || {})) {
+    if (!(lap.lapTimeMillis > 0)) continue;
+    const n = String(lap.carNumber ?? "");
+    const set = lapSets.get(n) || new Set();
+    set.add(Number(lap.lapNumber));
+    lapSets.set(n, set);
+  }
+  const ranked = [];
+  for (const r of Object.values(state.ranks || {})) {
+    if (r.isDeleted || !(Number(r.position) >= 1)) continue;
+    const car = byPid.get(String(r.pid)) || cars.find((c) => sameCar(c.number, r.carNumber));
+    const number = String(r.carNumber || car?.number || "");
+    if (!number) continue;
+    const set = lapSets.get(number);
+    const laps = set && set.size ? Math.max(...set) : 0;
+    ranked.push({ number, name: car?.name || "", pid: r.pid, position: Number(r.position), laps, lapsSeen: set ? set.size : 0 });
+  }
+  ranked.sort((a, b) => a.position - b.position || Number(a.number) - Number(b.number));
+  const leader = ranked[0];
+  const winnerLaps = leader ? leader.laps : 0;
+  // A contagem só vale se a captura viu a maior parte das voltas do líder (senão o servidor ficou sem olhar).
+  const lapsReliable = !!leader && winnerLaps >= 1 && leader.lapsSeen >= Math.ceil(winnerLaps * 0.6);
+  return { cars: ranked, winnerLaps, lapsReliable };
 }

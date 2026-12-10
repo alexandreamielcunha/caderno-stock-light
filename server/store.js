@@ -21,6 +21,11 @@ const SCHEMA = [
     data jsonb NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `CREATE TABLE IF NOT EXISTS champ (
+    k text PRIMARY KEY,
+    data jsonb NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
 ];
 
 const UPSERT = `INSERT INTO records (id, kind, updated_at, deleted, data, rev)
@@ -82,6 +87,20 @@ export function createPgStore(db) {
       if (!rows.length) return null;
       return typeof rows[0].data === "string" ? JSON.parse(rows[0].data) : rows[0].data;
     },
+    async getChamp(key) {
+      await init();
+      const { rows } = await db.query("SELECT data FROM champ WHERE k = $1", [String(key)]);
+      if (!rows.length) return null;
+      return typeof rows[0].data === "string" ? JSON.parse(rows[0].data) : rows[0].data;
+    },
+    async putChamp(key, data) {
+      await init();
+      await db.query(
+        `INSERT INTO champ (k, data, updated_at) VALUES ($1, $2::jsonb, now())
+         ON CONFLICT (k) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+        [String(key), JSON.stringify(data)],
+      );
+    },
     async putLive(sessionId, state) {
       await init();
       await db.query(
@@ -97,6 +116,7 @@ export function createPgStore(db) {
 export function createMemoryStore() {
   const rows = new Map();
   const live = new Map();
+  const champ = new Map();
   let rev = 0;
   const id = randomUUID();
   return {
@@ -125,6 +145,13 @@ export function createMemoryStore() {
     },
     async putLive(sessionId, state) {
       live.set(String(sessionId), JSON.parse(JSON.stringify(state)));
+    },
+    async getChamp(key) {
+      const v = champ.get(String(key));
+      return v === undefined ? null : JSON.parse(JSON.stringify(v));
+    },
+    async putChamp(key, data) {
+      champ.set(String(key), JSON.parse(JSON.stringify(data)));
     },
     _rows: rows,
   };

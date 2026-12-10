@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { blankState, carsFromState, lapsForCar, mergeWindow, packCar } from "./normalize.js";
+import { blankState, carsFromState, lapsForCar, mergeWindow, packCar, rankingFromState } from "./normalize.js";
 
 const API = "https://insights.griiip.com";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "data", "live");
@@ -227,5 +227,46 @@ export async function griiipCarLaps(sessionId, carNumber) {
     updatedAt: state.updatedAt,
     chartLaps,
     error: state.error,
+  };
+}
+
+let raceCache = { at: 0, value: null };
+
+/** Provas (1, 2 e 3) da etapa mais próxima de hoje, pelo calendário da Griiip. */
+export async function raceSessions() {
+  if (raceCache.value && Date.now() - raceCache.at < 60000) return raceCache.value;
+  const { events } = await stockLightSchedule();
+  const now = Date.now();
+  let best = null;
+  for (const ev of events) {
+    const races = {};
+    for (const s of ev.sessions || []) {
+      const m = /^\s*(\d)\s*[ªº°]?\s*corrida/i.exec(s.name || "");
+      if (!m) continue;
+      races[Number(m[1])] = { race: Number(m[1]), sessionId: s.id, name: s.name, start: s.startTime, live: !!s.isLive };
+    }
+    const starts = Object.values(races).map((r) => Date.parse(r.start)).filter(Number.isFinite);
+    if (!starts.length) continue;
+    const dist = Math.abs(now - Math.min(...starts));
+    if (!best || dist < best.dist) best = { dist, event: ev.eventName || "", races };
+  }
+  const value = best ? { event: best.event, races: best.races } : { event: "", races: {} };
+  raceCache = { at: Date.now(), value };
+  return value;
+}
+
+/** Posições e voltas de uma sessão da Griiip, vindas do mesmo captador do caderno. */
+export async function griiipRanking(sessionId) {
+  const state = await ensure(sessionId);
+  const info = state.info || {};
+  const ranking = rankingFromState(state);
+  return {
+    sessionId,
+    sessionName: info.sessionName || "",
+    started: info.isStarted === true,
+    finished: info.hasSeenChequered === true,
+    updatedAt: state.updatedAt,
+    error: state.error,
+    ...ranking,
   };
 }

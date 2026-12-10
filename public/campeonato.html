@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Campeonato ao vivo · Stock Light 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main>
+<h1>Campeonato ao vivo</h1>
+<p class="sub">Stock Light 2026 · <span id="event">Interlagos</span> · <a href="/">Caderno de testes</a><span id="stamp" class="syncst" role="status"></span></p>
+<div class="tabs" id="races" aria-label="Provas da etapa"></div>
+<p class="note" id="live" role="status"></p>
+<div class="card wide champ"><table id="table"></table></div>
+<p class="note">Amarelo: carros da RKL. “Final” é depois dos descartes (Art. 5.23); “Total” é sem descartes. Seta: posição em relação ao campeonato antes da etapa.</p>
+<h2>Equipes</h2>
+<div class="card wide champ"><table id="teams"></table></div>
+<div class="row" style="margin:12px 0"><a class="btn p" id="xlsx" href="/api/campeonato.xlsx" download>Baixar planilha (.xlsx)</a></div>
+<ul class="note" id="notes"></ul>
+<section class="card" id="admin" hidden>
+  <h2>Travar resultado</h2>
+  <p class="sub" style="margin-left:0">Só com a chave da equipe. Trave cada prova depois do resultado oficial: a próxima começa dos totais atualizados.</p>
+  <label for="order">Ordem de chegada (números dos carros, do 1º ao último). Ajuste para punições.</label>
+  <textarea id="order" rows="3" autocomplete="off"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button class="btn p" id="lock" type="button">Travar</button>
+    <button class="btn g" id="unlock" type="button">Destravar</button>
+    <span class="note" id="adminmsg" role="status"></span>
+  </div>
+  <h2>Ajustes</h2>
+  <div class="row">
+    <div class="sel"><label for="noscore">Não pontuam (convidados/substitutos, números)</label><input id="noscore" autocomplete="off" placeholder="ex.: 28, 31"></div>
+  </div>
+  <div class="row" style="margin-top:8px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="shift" style="width:auto"> Quem não pontua não ocupa posição (os de trás sobem)</label></div>
+  <div class="fs" id="teamsbefore" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="savesettings" type="button">Salvar ajustes</button></div>
+</section>
+<details class="card" style="margin-top:12px"><summary>Regras usadas</summary><ul id="rules"></ul></details>
+<details class="card" style="margin-top:12px"><summary>Carros ligados à planilha</summary><div class="wide"><table id="mapping"></table></div></details>
+</main>
+<script type="module" src="/campeonato.js"></script>
+</body>
+</html>
