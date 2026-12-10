@@ -51,3 +51,13 @@ Não há conta de hospedagem ligada a este ambiente. Para ter a URL pública:
 3. Abra a URL do serviço no celular, na pista.
 
 Há `Dockerfile` e `Procfile` para Render, Railway, Fly ou um VPS.
+
+## Campeonato ao vivo
+
+Página pública `/campeonato` (somente leitura): lê a ordem da corrida na cronometragem (Griiip, séries 276) a cada 5 s e mostra o campeonato se a prova acabasse agora: posição, piloto, pontos da etapa, total final (após descartes), ganho ou perda de posição e distância para o líder e para o da frente. Os carros da RKL (#17, #98, #63, #14, #28 e #52) ficam em destaque. Também mostra a tabela de equipes, as provas travadas e o mapeamento carro a carro.
+
+- **Base:** `server/campeonato-base.json`, gerada da planilha “Pontuacao 2026” (pontos antes da etapa, equipes pelas fórmulas da planilha e a tabela de pontos até o 20º).
+- **Regras:** Art. 5.22 (pontos por posição; P3 tem tabela própria), Art. 5.23 (descarta as duas piores; Endurance, P2 e P3 da última etapa não entram), Art. 5.25 (desempate), Art. 5.26 (75% das voltas do vencedor) e Arts. 4.4, 4.5 e 4.6 (convidados e substitutos não pontuam).
+- **Mapeamento:** pelo número do carro; se o número difere, pelo sobrenome e a inicial (ex.: #1 G.Koenigkan na cronometragem é o #7 da planilha). Carro fora da planilha entra com 0 ponto antes da etapa.
+- **Travar resultado:** com a chave da equipe (mesmo link `?k=` do caderno), o painel “Travar resultado” grava a ordem de chegada da prova no Postgres (tabela `champ`). A próxima prova começa dos totais com as provas travadas. A ordem pode ser ajustada antes de travar (punições). `POST /api/campeonato/lock`, `/unlock` e `/settings` exigem `x-sync-key` (401 sem chave).
+- **Planilha:** `/api/campeonato.xlsx?race=N` devolve o .xlsx no formato da planilha: provas travadas em 17a/18a/19a, a prova ao vivo em POSIÇÃO CORRIDA, tabela de pontos até o 20º e fórmulas Y, AB, AC e AH preservadas (o Excel recalcula ao abrir).

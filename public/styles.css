@@ -51,3 +51,15 @@ td.tot{font-weight:700}
 .syncst.bad{color:var(--ac)}
 [hidden]{display:none !important}
 input.calc{background:transparent;border-style:dashed;font-weight:700;font-variant-numeric:tabular-nums;cursor:default}
+.champ table{min-width:640px}
+.champ td:nth-child(2){max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.champ th,.champ td{white-space:nowrap}
+.champ td:nth-child(2),.champ th:nth-child(2){text-align:left;position:sticky;left:0;background:var(--sf)}
+.champ tr.rkl td{background:var(--ch);font-weight:700}
+.champ tr.extra td:nth-child(2){font-style:italic}
+.champ td.fin{font-weight:700}
+.up2{color:#1f8a4c}.dn2{color:var(--ac)}
+.champ .mut{color:var(--mu)}
+.tab small{margin-left:6px;color:inherit;opacity:.75}
+ul.note{padding-left:18px}
+details.card summary{cursor:pointer;font-weight:600}
