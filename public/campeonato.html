@@ -12,6 +12,7 @@
 <main>
 <h1>Campeonato ao vivo</h1>
 <p class="sub">Stock Light 2026 · <span id="event">Interlagos</span> · <a href="/">Caderno de testes</a><span id="stamp" class="syncst" role="status"></span></p>
+<div class="teste" id="teste" role="status" hidden></div>
 <div class="tabs" id="races" aria-label="Provas da etapa"></div>
 <p class="note" id="live" role="status"></p>
 <div class="card wide champ"><table id="table"></table></div>
@@ -27,6 +28,16 @@
     <button class="btn p" id="lock" type="button">Travar</button>
     <button class="btn g" id="unlock" type="button">Destravar</button>
     <span class="note" id="adminmsg" role="status"></span>
+  </div>
+  <div id="testadmin" hidden>
+    <h2>Modo teste</h2>
+    <p class="sub" style="margin-left:0" id="testinfo"></p>
+    <div class="row"><div class="sel"><label for="testsession">Treino que vale como P1 no teste</label><select id="testsession"></select></div></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="teston" type="button">Ligar / trocar treino</button>
+      <button class="btn g" id="testreset" type="button">Zerar trava de teste</button>
+      <button class="btn g" id="testoff" type="button">Desligar e zerar teste</button>
+    </div>
   </div>
   <h2>Ajustes</h2>
   <div class="row">

@@ -31,19 +31,33 @@ function renderTabs(s) {
   $("races").innerHTML = s.sessions.map((x) => {
     const live = s.live && s.race === x.race;
     const tag = x.locked ? "✓ travada" : live ? (s.live.finished ? "bandeirada" : s.live.started ? "ao vivo" : "aguardando") : "";
-    return `<button class="tab" type="button" data-race="${x.race}" aria-pressed="${x.race === s.race}">P${x.race}${tag ? `<small>${tag}</small>` : ""}</button>`;
+    const label = x.test ? `${tag ? tag + " · " : ""}TESTE` : tag;
+    return `<button class="tab" type="button" data-race="${x.race}" aria-pressed="${x.race === s.race}">P${x.race}${label ? `<small>${label}</small>` : ""}</button>`;
   }).join("");
+}
+
+const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "2-digit", minute: "2-digit" }) : "");
+
+function renderTeste(s) {
+  const el = $("teste");
+  const t = s.test;
+  const show = !!(t && t.on && s.race === 1);
+  el.hidden = !show;
+  if (!show) return;
+  const when = fmtWhen(t.start);
+  const until = fmtWhen(t.endsAt);
+  el.innerHTML = `<b>MODO TESTE</b> · a P1 abaixo usa o <b>${esc(t.sessionName || "treino")}</b>${when ? " (" + esc(when) + ")" : ""} como se fosse a Corrida 1. <b>Não vale ponto.</b> A ordem do treino é a que a Griiip informa (melhor volta). O teste é zerado e desliga sozinho${until ? " até " + esc(until) : " antes da P1 real"}.`;
 }
 
 function renderLive(s) {
   const at = s.live?.updatedAt ? new Date(s.live.updatedAt).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "";
   let text;
-  if (s.sessions[s.race - 1].locked) text = `P${s.race} travada (${s.sessions[s.race - 1].lockSource || ""}). Mostrando o resultado gravado.`;
+  if (s.sessions[s.race - 1].locked) text = `${s.test?.on && s.race === 1 ? "TESTE · " : ""}P${s.race} travada (${s.sessions[s.race - 1].lockSource || ""}). Mostrando o resultado gravado.`;
   else if (!s.live) text = `P${s.race}: sem posições da cronometragem ainda. A tabela mostra só as provas já travadas.`;
   else if (s.live.finished) text = `P${s.race} · bandeirada · ${s.live.cars} carros · ${s.live.sessionName || ""}${at ? " · atualizado " + at : ""}. Confira com o resultado oficial e trave.`;
   else if (s.live.started) text = `P${s.race} ao vivo · ${s.live.cars} carros · volta ${s.live.winnerLaps || "–"} do líder${at ? " · atualizado " + at : ""}. Pontos se a prova acabasse agora.`;
   else text = `P${s.race}: ainda não largou.`;
-  $("live").textContent = text;
+  $("live").textContent = s.test?.on && s.race === 1 && !text.startsWith("TESTE") ? "TESTE · " + text : text;
 }
 
 function renderTable(s) {
@@ -71,6 +85,17 @@ function renderAdmin(s) {
   $("unlock").hidden = !locked;
   $("lock").textContent = `Travar P${s.race}`;
   $("unlock").textContent = `Destravar P${s.race}`;
+  const t = s.test;
+  $("testadmin").hidden = false;
+  $("testinfo").textContent = t.on
+    ? `Teste LIGADO (${t.sessionName || "sessão " + t.sessionId}). ${t.locked ? "Há uma trava de teste na P1. " : ""}Desliga sozinho ${t.endsAt ? "em " + fmtWhen(t.endsAt) : "antes da P1 real"}.`
+    : `Teste DESLIGADO (${t.why || "—"}). A P1 usa a prova real.`;
+  const sel = $("testsession");
+  const sig = JSON.stringify(t.options) + t.sessionId;
+  if (sel.dataset.sig !== sig) {
+    sel.dataset.sig = sig;
+    sel.innerHTML = t.options.map((o) => `<option value="${o.sessionId}"${o.sessionId === t.sessionId ? " selected" : ""}>${esc(o.name)} · ${esc(fmtWhen(o.start))}</option>`).join("");
+  }
   if (orderRace !== s.race && !locked) {
     orderRace = s.race;
     $("order").value = s.mapping.map((m) => m.number).join(", ");
@@ -86,6 +111,7 @@ function render(s) {
   snap = s;
   $("event").textContent = s.event ? s.event.replace(/^Stock Light - /, "") : "Interlagos";
   renderTabs(s);
+  renderTeste(s);
   renderLive(s);
   renderTable(s);
   renderMapping(s);
@@ -136,6 +162,20 @@ document.addEventListener("click", async (e) => {
     try {
       await post(lock ? "/api/campeonato/lock" : "/api/campeonato/unlock", lock ? { race, order } : { race });
       $("adminmsg").textContent = lock ? `P${race} travada.` : `P${race} destravada.`;
+      chosen = null;
+      orderRace = 0;
+      load();
+    } catch (error) {
+      $("adminmsg").textContent = error.message;
+    }
+  } else if (t.id === "teston" || t.id === "testoff" || t.id === "testreset") {
+    const msg = { teston: "Ligar o modo teste com o treino escolhido?", testoff: "Desligar o teste e apagar tudo dele? A P1 volta a usar a prova real.", testreset: "Apagar a trava de teste da P1?" }[t.id];
+    if (!confirm(msg)) return;
+    $("adminmsg").textContent = "Enviando…";
+    try {
+      const body = t.id === "teston" ? { on: true, sessionId: $("testsession").value } : t.id === "testoff" ? { on: false } : { reset: true };
+      await post("/api/campeonato/test", body);
+      $("adminmsg").textContent = t.id === "testoff" ? "Teste desligado e zerado." : t.id === "teston" ? "Teste ligado." : "Trava de teste apagada.";
       chosen = null;
       orderRace = 0;
       load();

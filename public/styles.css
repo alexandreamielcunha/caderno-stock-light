@@ -63,3 +63,6 @@ input.calc{background:transparent;border-style:dashed;font-weight:700;font-varia
 .tab small{margin-left:6px;color:inherit;opacity:.75}
 ul.note{padding-left:18px}
 details.card summary{cursor:pointer;font-weight:600}
+
+.teste{margin:8px 0;padding:10px 12px;border:2px dashed #b45309;background:#fef3c7;color:#78350f;border-radius:8px;font-weight:600;line-height:1.35}
+.teste b{letter-spacing:.04em}

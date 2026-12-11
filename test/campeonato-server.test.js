@@ -11,16 +11,18 @@ const fixture = JSON.parse(await readFile(new URL("../fixtures/griiip-ranks-2034
 const ranked = rankingFromState(mergeWindow(blankState(), fixture));
 const KEY = "chave-de-teste";
 
-async function boot(extra = {}) {
+async function boot(extra = {}, opts = {}) {
   const store = createMemoryStore();
   const asked = [];
   const championship = createCampeonato({
     store,
+    env: opts.env || { CAMPEONATO_TESTE: "off" },
+    now: opts.now,
     ranking: async (id) => {
       asked.push(id);
       return { sessionId: id, sessionName: "1ª Corrida", started: true, finished: false, updatedAt: new Date().toISOString(), ...ranked, ...extra };
     },
-    sessions: async () => ({ event: "Stock Light - Interlagos Etapa 7", races: { 1: { race: 1, sessionId: 20370, name: "1ª Corrida / 7ª Etapa", start: "2026-12-12T17:08:00Z" }, 2: { race: 2, sessionId: 20376, name: "2ª Corrida", start: "2026-12-13T16:58:00Z" }, 3: { race: 3, sessionId: 20377, name: "3ª Corrida", start: "2026-12-13T17:38:00Z" } } }),
+    sessions: async () => ({ event: "Stock Light - Interlagos Etapa 7", practice: opts.practice === false ? {} : { 2: { n: 2, sessionId: 20361, name: "2º Treino", start: "2026-12-11T12:45:00Z" }, 3: { n: 3, sessionId: 20362, name: "3º Treino - Grupo Único", start: "2026-12-11T16:10:00Z" } }, races: { 1: { race: 1, sessionId: 20370, name: "1ª Corrida / 7ª Etapa", start: "2026-12-12T17:08:00Z" }, 2: { race: 2, sessionId: 20376, name: "2ª Corrida", start: "2026-12-13T16:58:00Z" }, 3: { race: 3, sessionId: 20377, name: "3ª Corrida", start: "2026-12-13T17:38:00Z" } } }),
   });
   const server = createApp({ store, syncKey: () => KEY, championship });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -169,6 +171,109 @@ test("prova que ainda não largou não gera pontos nem deixa travar sem ordem", 
     assert.ok(snap.notes.some((n) => n.includes("ainda não largou")));
     assert.equal(snap.rows.find((r) => r.number === "33").roundPts, 0);
     assert.equal((await t.post("/api/campeonato/lock", { race: 1 })).status, 400);
+  } finally {
+    t.close();
+  }
+});
+
+const TL = { env: {}, now: () => Date.parse("2026-12-11T13:00:00Z") }; // 10:00 BRT de sexta, durante o TL2
+
+test("modo teste: o 2º Treino vale como P1, com banner, sem tocar na prova real", async () => {
+  const t = await boot({ lapsReliable: true }, TL);
+  try {
+    const snap = await t.get("/api/campeonato");
+    assert.equal(snap.race, 1);
+    assert.deepEqual(t.asked, [20361], "lê o treino, não a corrida real 20370");
+    assert.equal(snap.test.on, true);
+    assert.equal(snap.test.sessionName, "2º Treino");
+    assert.equal(snap.live.test, true);
+    assert.equal(snap.sessions[0].test, true);
+    assert.equal(snap.rows.find((r) => r.number === "33").race[1], 30);
+    assert.ok(snap.notes.some((n) => n.includes("TESTE")));
+    assert.equal(snap.rkl.join(), "17,98,63,14,28");
+    // P2 continua lendo a prova real
+    t.asked.length = 0;
+    await t.get("/api/campeonato?race=2");
+    assert.deepEqual(t.asked, [20376]);
+    const xl = await fetch(t.base + "/api/campeonato.xlsx");
+    assert.match(xl.headers.get("content-disposition"), /TESTE-campeonato/);
+  } finally {
+    t.close();
+  }
+});
+
+test("modo teste: travar grava só na área de teste e desligar zera tudo", async () => {
+  const t = await boot({}, TL);
+  try {
+    const lock = await (await t.post("/api/campeonato/lock", { race: 1 })).json();
+    assert.equal(lock.test, true);
+    assert.equal(await t.store.getChamp("locks"), null, "nada na trava real");
+    assert.ok((await t.store.getChamp("testlocks"))[1]);
+    let snap = await t.get("/api/campeonato");
+    assert.equal(snap.sessions[0].locked, true);
+    assert.match(snap.sessions[0].lockSource, /TESTE/);
+    assert.equal(snap.test.locked, true);
+    assert.equal(snap.rows.find((r) => r.number === "33").race[1], 30);
+    assert.equal((await t.post("/api/campeonato/test", { on: false }, "errada")).status, 401);
+    assert.equal((await t.post("/api/campeonato/test", { on: false })).status, 200);
+    assert.deepEqual(await t.store.getChamp("testlocks"), {});
+    snap = await t.get("/api/campeonato");
+    assert.equal(snap.test.on, false);
+    assert.equal(snap.sessions[0].locked, false);
+    assert.deepEqual(t.asked.slice(-1), [20370], "volta à prova real");
+    assert.equal(snap.live.test, false);
+    // religar pelo painel
+    assert.equal((await t.post("/api/campeonato/test", { on: true, sessionId: 20362 })).status, 200);
+    snap = await t.get("/api/campeonato");
+    assert.equal(snap.test.on, true);
+    assert.equal(snap.test.sessionId, 20362);
+    assert.equal((await t.post("/api/campeonato/test", { sessionId: "abc" })).status, 400);
+  } finally {
+    t.close();
+  }
+});
+
+test("modo teste: desliga sozinho antes da P1 real e pela variável CAMPEONATO_TESTE=off", async () => {
+  const cedo = await boot({}, { env: {}, now: () => Date.parse("2026-12-12T15:00:00Z") }); // 12:00 BRT, ainda dentro do prazo
+  try {
+    assert.equal((await cedo.get("/api/campeonato")).test.on, true);
+  } finally {
+    cedo.close();
+  }
+  const tarde = await boot({}, { env: {}, now: () => Date.parse("2026-12-12T16:35:00Z") }); // 13:35 BRT, fora do prazo
+  try {
+    const snap = await tarde.get("/api/campeonato");
+    assert.equal(snap.test.on, false);
+    assert.match(snap.test.why, /prazo/);
+    assert.deepEqual(tarde.asked, [20370]);
+    assert.equal((await tarde.post("/api/campeonato/test", { on: true })).status, 200);
+    assert.equal((await tarde.get("/api/campeonato")).test.on, false, "religar não passa do prazo");
+  } finally {
+    tarde.close();
+  }
+  const off = await boot({}, { env: { CAMPEONATO_TESTE: "off" }, now: TL.now });
+  try {
+    assert.equal((await off.get("/api/campeonato")).test.on, false);
+    assert.deepEqual(off.asked, [20370]);
+  } finally {
+    off.close();
+  }
+  const semTreino = await boot({}, { env: {}, now: TL.now, practice: false });
+  try {
+    const snap = await semTreino.get("/api/campeonato");
+    assert.equal(snap.test.on, false);
+    assert.deepEqual(semTreino.asked, [20370]);
+  } finally {
+    semTreino.close();
+  }
+});
+
+test("modo teste: não liga se a P1 real já está travada", async () => {
+  const t = await boot({}, { env: { CAMPEONATO_TESTE: "off" } });
+  try {
+    assert.equal((await t.post("/api/campeonato/lock", { race: 1 })).status, 200);
+    const t2env = await t.post("/api/campeonato/test", { on: true });
+    assert.equal(t2env.status, 409);
   } finally {
     t.close();
   }
