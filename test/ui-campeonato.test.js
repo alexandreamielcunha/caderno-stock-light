@@ -15,8 +15,10 @@ test("página do campeonato no celular: tabela, destaque RKL, travar com a chave
   const store = createMemoryStore();
   const championship = createCampeonato({
     store,
+    env: {},
+    now: () => Date.parse("2026-12-11T13:00:00Z"), // sexta 10:00 BRT: modo teste (2º Treino como P1) ligado
     ranking: async (id) => ({ sessionId: id, sessionName: "1ª Corrida", started: true, finished: false, updatedAt: new Date().toISOString(), ...ranked }),
-    sessions: async () => ({ event: "Stock Light - Interlagos Etapa 7", races: { 1: { sessionId: 20370, start: "2026-12-12T17:08:00Z" }, 2: { sessionId: 20376, start: "2026-12-13T16:58:00Z" }, 3: { sessionId: 20377, start: "2026-12-13T17:38:00Z" } } }),
+    sessions: async () => ({ event: "Stock Light - Interlagos Etapa 7", practice: { 2: { n: 2, sessionId: 20361, name: "2º Treino", start: "2026-12-11T12:45:00Z" } }, races: { 1: { sessionId: 20370, start: "2026-12-12T17:08:00Z" }, 2: { sessionId: 20376, start: "2026-12-13T16:58:00Z" }, 3: { sessionId: 20377, start: "2026-12-13T17:38:00Z" } } }),
   });
   const server = createApp({ store, syncKey: () => "k-teste", championship });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -35,6 +37,7 @@ test("página do campeonato no celular: tabela, destaque RKL, travar com a chave
     assert.equal(rows, 22); // 21 da planilha + C. SG (#28)
     const rkl = await page.$$eval("#table tr.rkl", (trs) => trs.map((tr) => tr.dataset.n).sort());
     assert.deepEqual(rkl, ["14", "17", "28", "63", "98"]);
+    assert.equal(await page.$eval("#teste", (el) => !el.hidden && /MODO TESTE/.test(el.textContent) && /2º Treino/.test(el.textContent)), true, "banner de teste");
     assert.match(await page.$eval("#live", (el) => el.textContent), /P1 ao vivo · 14 carros/);
     assert.equal(await page.$("#teams"), null, "sem tabela de equipes");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -49,7 +52,10 @@ test("página do campeonato no celular: tabela, destaque RKL, travar com a chave
     await page.waitForFunction(() => document.querySelector("#adminmsg").textContent === "P1 travada.");
     await page.waitForFunction(() => document.querySelector("[data-race='1']").textContent.includes("travada"));
     await page.waitForFunction(() => document.querySelector("[data-race='2'][aria-pressed='true']"));
-    assert.equal((await store.getChamp("locks"))[1].results.length, 14);
+    assert.equal((await store.getChamp("testlocks"))[1].results.length, 14, "no teste a trava vai para a área de teste");
+    assert.equal(await store.getChamp("locks"), null, "nada na trava real");
+    assert.match(await page.$eval("#testinfo", (el) => el.textContent), /Teste LIGADO/);
+    await page.screenshot({ path: "/tmp/campeonato-admin.png", fullPage: true });
     assert.equal(await page.$eval("#xlsx", (a) => a.getAttribute("href")), "/api/campeonato.xlsx?race=2");
     assert.deepEqual(errors, []);
   } finally {
