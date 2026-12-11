@@ -61,3 +61,13 @@ Página pública `/campeonato` (somente leitura): lê a ordem da corrida na cron
 - **Mapeamento:** pelo número do carro; se o número difere, pelo sobrenome e a inicial (ex.: #1 G.Koenigkan na cronometragem é o #7 da planilha). Carro fora da planilha entra com 0 ponto antes da etapa.
 - **Travar resultado:** com a chave da equipe (mesmo link `?k=` do caderno), o painel “Travar resultado” grava a ordem de chegada da prova no Postgres (tabela `champ`). A próxima prova começa dos totais com as provas travadas. A ordem pode ser ajustada antes de travar (punições). `POST /api/campeonato/lock`, `/unlock` e `/settings` exigem `x-sync-key` (401 sem chave).
 - **Planilha:** `/api/campeonato.xlsx?race=N` devolve o .xlsx no formato da planilha: provas travadas em 17a/18a/19a, a prova ao vivo em POSIÇÃO CORRIDA, tabela de pontos até o 20º e fórmulas Y, AB, AC e AH preservadas (o Excel recalcula ao abrir).
+
+### Modo teste do campeonato (treino como P1)
+
+Para conferir a captura das posições antes das provas, a P1 do `/campeonato` pode ler um **treino** (por padrão o “2º Treino” da etapa, o TL2) e pontuar como se fosse a Corrida 1. Com o teste ligado a página mostra o aviso **MODO TESTE**, a aba P1 fica marcada “TESTE”, o `.xlsx` baixa como `TESTE-campeonato-stock-light-2026.xlsx` e a regra dos 75% não é aplicada. P2 e P3 continuam lendo as provas reais.
+
+- **Fica ligado sozinho** (sem registro no banco) até 30 min antes da largada da P1 real (sáb 14:08 → 13:38 BRT) e, de qualquer forma, até a trava de segurança de 12/12 13:30 BRT. Depois disso a P1 volta sozinha para a prova real.
+- **Nada do teste toca nas provas reais:** “Travar” a P1 durante o teste grava só em `champ.testlocks`; a trava real (`champ.locks`) não é lida nem escrita para a P1. Se a P1 real já estiver travada, o teste não liga (409).
+- **Trocar o treino:** painel “Modo teste” (link `?k=` da equipe) → escolha o treino → “Ligar / trocar treino”, ou `POST /api/campeonato/test` com `{"on":true,"sessionId":20362}` e o cabeçalho `x-sync-key`.
+- **Zerar e desligar (reset completo):** painel → “Desligar e zerar teste”, ou `POST /api/campeonato/test` com `{"on":false}`. Isso apaga a trava de teste e grava `{on:false}`; a P1 passa a usar a prova real. “Zerar trava de teste” (`{"reset":true}`) só apaga a trava de teste e mantém o teste ligado.
+- **Desligar por configuração:** variável de ambiente `CAMPEONATO_TESTE=off` no Render (precisa de novo deploy) desliga o modo teste de vez, mesmo que alguém tente ligar.

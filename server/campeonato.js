@@ -22,8 +22,12 @@ function clone(v) {
   return JSON.parse(JSON.stringify(v));
 }
 
-export function createCampeonato({ store = null, ranking = griiipRanking, sessions = raceSessions } = {}) {
-  const mem = { locks: {}, settings: clone(DEFAULT_SETTINGS) };
+/** Modo TESTE: um treino da etapa pontuado como se fosse a P1. Desliga sozinho antes da P1 de verdade. */
+export const TEST_GUARD_MIN = 30; // minutos antes da largada da P1 em que o teste desliga sozinho
+export const TEST_HARD_END = Date.parse("2026-12-12T13:30:00-03:00"); // trava de segurança, mesmo sem calendário
+
+export function createCampeonato({ store = null, ranking = griiipRanking, sessions = raceSessions, now = () => Date.now(), env = process.env } = {}) {
+  const mem = { locks: {}, settings: clone(DEFAULT_SETTINGS), test: null, testLocks: {} };
 
   async function loadState() {
     if (!store) return { locks: clone(mem.locks), settings: { ...clone(DEFAULT_SETTINGS), ...clone(mem.settings) }, persisted: false };
@@ -39,21 +43,50 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
     if (store) await store.putChamp("settings", settings);
     else mem.settings = clone(settings);
   }
+  const loadTest = async () => (store ? (await store.getChamp("test")) || null : clone(mem.test));
+  const saveTest = async (v) => { if (store) await store.putChamp("test", v); else mem.test = clone(v); };
+  const loadTestLocks = async () => (store ? (await store.getChamp("testlocks")) || {} : clone(mem.testLocks));
+  const saveTestLocks = async (v) => { if (store) await store.putChamp("testlocks", v); else mem.testLocks = clone(v); };
 
-  async function raceInfo(raceNo, session) {
-    let known = { event: "", races: {} };
-    try {
-      known = await sessions();
-    } catch {
-      /* sem calendário: só com ?session= */
-    }
-    const entry = known.races[raceNo] || null;
-    const sessionId = session || entry?.sessionId || null;
-    return { event: known.event, entry, sessionId, races: known.races };
+  /**
+   * Estado do modo teste. Liga por padrão (sem registro no banco) e desliga: por registro `{on:false}`,
+   * pela variável CAMPEONATO_TESTE=off, 30 min antes da P1 real, ou na trava de segurança (12/12 13:30 BRT).
+   */
+  async function testStatus(known) {
+    const stored = await loadTest();
+    const p1 = known?.races?.[1]?.start ? Date.parse(known.races[1].start) : NaN;
+    const endsAt = Math.min(TEST_HARD_END, Number.isFinite(p1) ? p1 - TEST_GUARD_MIN * 60000 : Infinity);
+    let on = true;
+    let why = "";
+    if (String(env.CAMPEONATO_TESTE || "").toLowerCase() === "off") { on = false; why = "variável CAMPEONATO_TESTE=off"; }
+    else if (stored && stored.on === false) { on = false; why = "desligado pela equipe"; }
+    else if (now() >= endsAt) { on = false; why = "prazo do teste encerrado (antes da P1 real)"; }
+    else if (!(stored?.sessionId || known?.practice?.[2] || Object.keys(known?.practice || {}).length)) { on = false; why = "sem treino no calendário"; }
+    const options = Object.values(known?.practice || {}).sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).map((s) => ({ sessionId: s.sessionId, name: s.name, start: s.start }));
+    // padrão: o "2º Treino" (TL2) da etapa
+    const auto = known?.practice?.[2] || options[0] || null;
+    const chosenId = stored?.sessionId ? Number(stored.sessionId) : auto?.sessionId || null;
+    const chosen = options.find((o) => o.sessionId === chosenId) || (chosenId ? { sessionId: chosenId, name: "", start: null } : null);
+    return { on, why, sessionId: chosenId, sessionName: chosen?.name || "", start: chosen?.start || null, endsAt: Number.isFinite(endsAt) ? endsAt : null, options, explicit: !!stored };
   }
 
-  async function liveFor(raceNo, session, settings) {
-    const info = await raceInfo(raceNo, session);
+  async function knownSessions() {
+    try {
+      return await sessions();
+    } catch {
+      return { event: "", races: {}, practice: {} }; /* sem calendário: só com ?session= */
+    }
+  }
+
+  async function raceInfo(raceNo, session, test, known) {
+    const entry = known.races[raceNo] || null;
+    const useTest = !!(test?.on && raceNo === 1 && !session);
+    const sessionId = session || (useTest ? test.sessionId : null) || entry?.sessionId || null;
+    return { event: known.event, entry, sessionId, races: known.races, test: useTest };
+  }
+
+  async function liveFor(raceNo, session, settings, test, known) {
+    const info = await raceInfo(raceNo, session, test, known || (await knownSessions()));
     const out = { info, ranking: null, results: null, error: "" };
     if (!info.sessionId) return out;
     try {
@@ -68,7 +101,7 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
         noScore: settings.noScore,
         shift: settings.shift,
         winnerLaps: out.ranking.winnerLaps,
-        lapsReliable: out.ranking.lapsReliable,
+        lapsReliable: info.test ? false : out.ranking.lapsReliable, // treino não tem regra dos 75%
         aliases: settings.aliases,
       });
     }
@@ -83,13 +116,25 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
 
   /** Estado completo da tela (e do export): tabela projetada, avisos. */
   async function snapshot({ race, session } = {}) {
-    const { locks, settings, persisted } = await loadState();
+    const state = await loadState();
+    const { settings, persisted } = state;
+    const known = await knownSessions();
+    const test = await testStatus(known);
+    // No teste a P1 é só do teste: a trava real da P1 fica de fora e só vale a trava de teste.
+    let locks = state.locks;
+    let testLock = null;
+    if (test.on) {
+      locks = { ...state.locks };
+      delete locks[1];
+      testLock = (await loadTestLocks())[1] || null;
+      if (testLock) locks[1] = testLock;
+    }
     const raceNo = pickRace(race, locks);
     const notes = [];
     let live = null;
     let liveData = null;
     if (!locks[raceNo]) {
-      liveData = await liveFor(raceNo, session, settings);
+      liveData = await liveFor(raceNo, session, settings, test, known);
       if (liveData.error) notes.push("Sem resposta da cronometragem: " + liveData.error);
       if (liveData.results) live = { race: raceNo, results: liveData.results };
       else if (!liveData.error) notes.push(liveData.info.sessionId ? (liveData.ranking?.started === false ? "A prova ainda não largou." : "A cronometragem ainda não tem posições desta prova.") : "Sessão desta prova não encontrada no calendário da Griiip.");
@@ -105,7 +150,8 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
     if (extras.length) notes.push(`Fora da planilha (entram com 0 ponto antes da etapa): ${extras.map((m) => `#${m.number} ${m.name}`).join(", ")}.`);
     if (byName.length) notes.push(`Ligados pelo nome (número diferente): ${byName.map((m) => `#${m.number} ${m.name} → #${m.key}`).join(", ")}.`);
     if (conflicts.length) notes.push(`Número igual, nome diferente: ${conflicts.map((m) => `#${m.number} ${m.name}`).join(", ")}.`);
-    if (live && liveData?.ranking && !liveData.ranking.lapsReliable) notes.push("Regra dos 75% não conferida: a captura de voltas ainda está incompleta.");
+    if (live && liveData?.info.test) notes.push("TESTE: a regra dos 75% não é aplicada no treino.");
+    else if (live && liveData?.ranking && !liveData.ranking.lapsReliable) notes.push("Regra dos 75% não conferida: a captura de voltas ainda está incompleta.");
     const present = new Set((live?.results || []).map((r) => r.key));
     const absent = live ? BASE.drivers.filter((d) => !present.has(d.number)).map((d) => `#${d.number} ${d.name}`) : [];
     return {
@@ -113,9 +159,10 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
       persisted,
       race: raceNo,
       event: liveData?.info.event || "",
-      sessions: RACES.map((r) => ({ race: r, locked: !!locks[r], lockedAt: locks[r]?.lockedAt || null, lockSource: locks[r]?.source || null, sessionId: (liveData?.info.races || {})[r]?.sessionId || null, start: (liveData?.info.races || {})[r]?.start || null })),
+      test: { on: test.on, why: test.why, sessionId: test.sessionId, sessionName: test.sessionName, start: test.start, endsAt: test.endsAt, options: test.options, locked: !!testLock, p1Start: known.races?.[1]?.start || null },
+      sessions: RACES.map((r) => ({ race: r, test: test.on && r === 1, locked: !!locks[r], lockedAt: locks[r]?.lockedAt || null, lockSource: locks[r]?.source || null, sessionId: (liveData?.info.races || {})[r]?.sessionId || null, start: (liveData?.info.races || {})[r]?.start || null })),
       live: live
-        ? { race: raceNo, sessionId: liveData.info.sessionId, sessionName: liveData.ranking?.sessionName || "", started: !!liveData.ranking?.started, finished: !!liveData.ranking?.finished, updatedAt: liveData.ranking?.updatedAt || null, cars: live.results.length, winnerLaps: liveData.ranking?.winnerLaps || 0, lapsReliable: !!liveData.ranking?.lapsReliable }
+        ? { race: raceNo, sessionId: liveData.info.sessionId, sessionName: liveData.ranking?.sessionName || "", test: !!liveData.info.test, started: !!liveData.ranking?.started, finished: !!liveData.ranking?.finished, updatedAt: liveData.ranking?.updatedAt || null, cars: live.results.length, winnerLaps: liveData.ranking?.winnerLaps || 0, lapsReliable: !!liveData.ranking?.lapsReliable }
         : null,
       sources: cs.sources,
       rows: cs.rows,
@@ -127,11 +174,12 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
       rules: RULES,
       _live: live,
       _locks: locks,
+      _test: test.on,
     };
   }
 
   function publicView(snap) {
-    const { _live, _locks, ...rest } = snap;
+    const { _live, _locks, _test, ...rest } = snap;
     rest.rows = rest.rows.map(({ prior, endurance, rounds, ...row }) => row);
     return rest;
   }
@@ -140,9 +188,14 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
     const raceNo = Number(race);
     if (!RACES.includes(raceNo)) return { status: 400, body: { error: "Prova inválida (1, 2 ou 3)" } };
     if (!store) return { status: 503, body: { error: "Sem banco de dados: não dá para travar" } };
-    const { locks, settings } = await loadState();
-    if (locks[raceNo]) return { status: 409, body: { error: `P${raceNo} já está travada` } };
-    const liveData = await liveFor(raceNo, session, settings);
+    const state = await loadState();
+    const { settings } = state;
+    const known = await knownSessions();
+    const test = await testStatus(known);
+    const isTest = test.on && raceNo === 1; // no teste, a P1 trava só na área de teste
+    const locks = isTest ? await loadTestLocks() : state.locks;
+    if (locks[raceNo]) return { status: 409, body: { error: `P${raceNo} já está travada${isTest ? " (teste)" : ""}` } };
+    const liveData = await liveFor(raceNo, session, settings, test, known);
     let cars;
     if (Array.isArray(order) && order.length) {
       if (order.length > 60) return { status: 400, body: { error: "Ordem grande demais" } };
@@ -159,20 +212,24 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
       return { status: 400, body: { error: "Sem posições da cronometragem; informe a ordem" } };
     }
     const results = raceResults(BASE, cars, { race: raceNo, noScore: settings.noScore, shift: settings.shift, winnerLaps: liveData.ranking?.winnerLaps, lapsReliable: !!liveData.ranking?.lapsReliable, aliases: settings.aliases });
-    locks[raceNo] = { lockedAt: new Date().toISOString(), sessionId: liveData.info.sessionId, source: Array.isArray(order) && order.length ? "ordem manual" : "ao vivo", results };
-    await saveLocks(locks);
-    return { status: 200, body: { ok: true, race: raceNo, lockedAt: locks[raceNo].lockedAt, results: results.length } };
+    locks[raceNo] = { lockedAt: new Date().toISOString(), sessionId: liveData.info.sessionId, source: (Array.isArray(order) && order.length ? "ordem manual" : "ao vivo") + (isTest ? " · TESTE" : ""), results };
+    if (isTest) await saveTestLocks(locks);
+    else await saveLocks(locks);
+    return { status: 200, body: { ok: true, race: raceNo, test: isTest, lockedAt: locks[raceNo].lockedAt, results: results.length } };
   }
 
   async function unlock({ race }) {
     const raceNo = Number(race);
     if (!RACES.includes(raceNo)) return { status: 400, body: { error: "Prova inválida (1, 2 ou 3)" } };
     if (!store) return { status: 503, body: { error: "Sem banco de dados" } };
-    const { locks } = await loadState();
-    if (!locks[raceNo]) return { status: 404, body: { error: `P${raceNo} não está travada` } };
+    const test = await testStatus(await knownSessions());
+    const isTest = test.on && raceNo === 1;
+    const locks = isTest ? await loadTestLocks() : (await loadState()).locks;
+    if (!locks[raceNo]) return { status: 404, body: { error: `P${raceNo} não está travada${isTest ? " (teste)" : ""}` } };
     delete locks[raceNo];
-    await saveLocks(locks);
-    return { status: 200, body: { ok: true, race: raceNo } };
+    if (isTest) await saveTestLocks(locks);
+    else await saveLocks(locks);
+    return { status: 200, body: { ok: true, race: raceNo, test: isTest } };
   }
 
   async function updateSettings(body) {
@@ -193,10 +250,38 @@ export function createCampeonato({ store = null, ranking = griiipRanking, sessio
     return { status: 200, body: { ok: true, settings } };
   }
 
+  /**
+   * Liga, desliga ou zera o modo teste. `{on:false}` desliga e apaga tudo do teste (inclusive a trava de teste);
+   * `{on:true, sessionId}` liga (e escolhe o treino); `{reset:true}` só apaga a trava de teste.
+   */
+  async function setTest(body) {
+    if (!store) return { status: 503, body: { error: "Sem banco de dados" } };
+    const known = await knownSessions();
+    const stored = (await loadTest()) || {};
+    if (body.sessionId !== undefined && body.sessionId !== null && body.sessionId !== "") {
+      const id = Number(body.sessionId);
+      if (!Number.isInteger(id) || id <= 0) return { status: 400, body: { error: "sessionId inválido" } };
+      stored.sessionId = id;
+    }
+    if (body.on === true) {
+      const { locks } = await loadState();
+      if (locks[1]) return { status: 409, body: { error: "A P1 real já está travada: o teste não pode ser ligado" } };
+      stored.on = true;
+    } else if (body.on === false) {
+      stored.on = false;
+    }
+    if (body.on === false || body.reset === true) await saveTestLocks({});
+    await saveTest(stored);
+    return { status: 200, body: { ok: true, test: await testStatus(known) } };
+  }
+
   async function xlsx(opts) {
     const snap = await snapshot(opts);
     return buildChampionshipXlsx({ ...snap, live: snap._live, locks: snap._locks });
   }
+  async function isTestNow() {
+    return (await testStatus(await knownSessions())).on;
+  }
 
-  return { snapshot, publicView, lock, unlock, updateSettings, xlsx, mapCar: (car, aliases) => mapCar(BASE, car, aliases) };
+  return { snapshot, publicView, lock, unlock, updateSettings, setTest, isTestNow, xlsx, mapCar: (car, aliases) => mapCar(BASE, car, aliases) };
 }

@@ -175,18 +175,19 @@ export function createApp({ store = null, syncKey = () => process.env.SYNC_KEY |
       }
       if (url.pathname === "/api/campeonato.xlsx") {
         const file = await champ.xlsx({ race: url.searchParams.get("race"), session: url.searchParams.get("session") || "" });
+        const testing = champ.isTestNow ? await champ.isTestNow() : false;
         res.writeHead(200, {
           "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "content-disposition": 'attachment; filename="campeonato-stock-light-2026.xlsx"',
+          "content-disposition": `attachment; filename="${testing ? "TESTE-" : ""}campeonato-stock-light-2026.xlsx"`,
           "cache-control": "no-store",
         });
         res.end(file);
         return;
       }
-      if (url.pathname === "/api/campeonato/lock" || url.pathname === "/api/campeonato/unlock" || url.pathname === "/api/campeonato/settings") {
+      if (url.pathname === "/api/campeonato/lock" || url.pathname === "/api/campeonato/unlock" || url.pathname === "/api/campeonato/settings" || url.pathname === "/api/campeonato/test") {
         const body = await guardedBody(req, res, syncKey);
         if (!body) return;
-        const out = url.pathname.endsWith("/lock") ? await champ.lock(body) : url.pathname.endsWith("/unlock") ? await champ.unlock(body) : await champ.updateSettings(body);
+        const out = url.pathname.endsWith("/lock") ? await champ.lock(body) : url.pathname.endsWith("/unlock") ? await champ.unlock(body) : url.pathname.endsWith("/test") ? await champ.setTest(body) : await champ.updateSettings(body);
         send(res, out.status, out.body);
         return;
       }

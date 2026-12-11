@@ -240,7 +240,10 @@ export async function raceSessions() {
   let best = null;
   for (const ev of events) {
     const races = {};
+    const practice = {};
     for (const s of ev.sessions || []) {
+      const p = /^\s*(\d)\s*[ªº°]?\s*treino/i.exec(s.name || "");
+      if (p) practice[Number(p[1])] = { n: Number(p[1]), sessionId: s.id, name: s.name, start: s.startTime, end: s.endTime, live: !!s.isLive };
       const m = /^\s*(\d)\s*[ªº°]?\s*corrida/i.exec(s.name || "");
       if (!m) continue;
       races[Number(m[1])] = { race: Number(m[1]), sessionId: s.id, name: s.name, start: s.startTime, live: !!s.isLive };
@@ -248,9 +251,9 @@ export async function raceSessions() {
     const starts = Object.values(races).map((r) => Date.parse(r.start)).filter(Number.isFinite);
     if (!starts.length) continue;
     const dist = Math.abs(now - Math.min(...starts));
-    if (!best || dist < best.dist) best = { dist, event: ev.eventName || "", races };
+    if (!best || dist < best.dist) best = { dist, event: ev.eventName || "", races, practice };
   }
-  const value = best ? { event: best.event, races: best.races } : { event: "", races: {} };
+  const value = best ? { event: best.event, races: best.races, practice: best.practice } : { event: "", races: {}, practice: {} };
   raceCache = { at: Date.now(), value };
   return value;
 }
