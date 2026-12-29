@@ -30,7 +30,7 @@ O bloco que já existia é o **Setup inicial**. Antes dos pneus ficam **Set** (q
 
 ## Sincronização entre aparelhos
 
-- **Armazenamento:** Postgres (`DATABASE_URL`). O disco do serviço grátis da Render é apagado quando o serviço dorme, então não serve. Tabelas criadas sozinhas no primeiro uso.
+- **Armazenamento:** Postgres (`DATABASE_URL`). O disco do serviço grátis da Render é apagado quando o serviço dorme, então não serve. Tabelas criadas sozinhas no primeiro uso. Com `NEON_DATABASE_URL` definida, o serviço copia o banco atual para o Neon uma vez, confere a cópia e passa a gravar só no Neon. `DATABASE_URL` permanece como caminho de volta.
 - **Chave da equipe:** `SYNC_KEY` (variável de ambiente, nunca no repositório). Abra uma vez `https://SEU-APP/?k=CHAVE`: o app guarda a chave no aparelho e tira ela do endereço. Sem chave o caderno funciona só neste aparelho e mostra “não sincronizado”. `POST /api/sync` recusa pedido sem chave válida (401).
 - **Modelo:** cada saída é um registro com `id` estável e `updatedAt`; exclusões viram tombstones; as voltas apagadas (`hiddenKeys`) viram um registro de metadados. Fusão por registro, o último a escrever vence. Sincroniza ao abrir, ao salvar (com atraso de 1,5 s), ao voltar o foco e a cada 15 s. Sem rede, o localStorage guarda tudo e o envio acontece quando a rede volta.
 - **Primeira conexão:** o aparelho sobe as saídas que já tinha e junta com as do servidor. Saída vazia criada sozinha não sobe e some quando chegam dados reais.
@@ -47,10 +47,17 @@ Não há conta de hospedagem ligada a este ambiente. Para ter a URL pública:
    - Build: `npm ci --omit=dev`
    - Comando de início: `node server/index.js`
    - A porta é a variável `PORT` (já lida pelo servidor).
-   - Variáveis: `DATABASE_URL` (Postgres) e `SYNC_KEY` (chave da equipe). O `render.yaml` descreve tudo isso.
+   - Variáveis: `DATABASE_URL` (Postgres) e `SYNC_KEY` (chave da equipe). O `render.yaml` descreve tudo isso. `NEON_DATABASE_URL` é opcional: use a connection string **direta** do Neon (host sem `-pooler`). Sem ela, o serviço segue no `DATABASE_URL`.
 3. Abra a URL do serviço no celular, na pista.
 
 Há `Dockerfile` e `Procfile` para Render, Railway, Fly ou um VPS.
+
+### Troca para o Neon
+
+1. Publique o código com `NEON_DATABASE_URL` ainda vazia: o serviço continua no Postgres da Render.
+2. No painel da Render, crie `NEON_DATABASE_URL` com a connection string **direta** do Neon (sem `-pooler`) e reinicie o serviço.
+3. No boot, antes de atender pedidos, o processo copia todas as tabelas, confere contagens e conteúdo, grava um marcador no Neon e passa a usar o Neon. Os logs mostram as contagens. `GET /api/health` passa a incluir `"backend":"neon"` (ou `"render"` se a cópia falhar).
+4. Não apague `DATABASE_URL`. Para voltar à Render, remova `NEON_DATABASE_URL` e reinicie. Escritas feitas só no Neon depois da troca não voltam sozinhas para a Render.
 
 ## Campeonato ao vivo
 
