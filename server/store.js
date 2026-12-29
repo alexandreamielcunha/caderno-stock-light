@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { wins } from "../lib/sync.js";
 
-const SCHEMA = [
+export const SCHEMA = [
   "CREATE SEQUENCE IF NOT EXISTS records_rev",
   `CREATE TABLE IF NOT EXISTS records (
     id text PRIMARY KEY,
@@ -35,6 +35,11 @@ ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, updated_at = EXCLUDED.updat
 WHERE EXCLUDED.updated_at > records.updated_at
   OR (EXCLUDED.updated_at = records.updated_at AND EXCLUDED.deleted AND NOT records.deleted)`;
 
+/** Cria tabelas, índices e a sequência records_rev, sem gravar a época. */
+export async function ensureAppSchema(db) {
+  for (const sql of SCHEMA) await db.query(sql);
+}
+
 /** Armazenamento sobre qualquer cliente com query(sql, params) → { rows } (pg ou PGlite). */
 export function createPgStore(db) {
   let ready = null;
@@ -42,7 +47,7 @@ export function createPgStore(db) {
   function init() {
     if (!ready) {
       ready = (async () => {
-        for (const sql of SCHEMA) await db.query(sql);
+        await ensureAppSchema(db);
         await db.query("INSERT INTO info (k, v) VALUES ('epoch', $1) ON CONFLICT (k) DO NOTHING", [randomUUID()]);
         epoch = (await db.query("SELECT v FROM info WHERE k = 'epoch'")).rows[0].v;
       })().catch((error) => {
@@ -178,29 +183,165 @@ async function loadPg() {
   }
 }
 
-/** Abre o armazenamento do Render Postgres se DATABASE_URL existir; senão devolve null. */
-export function openStoreFromEnv(env = process.env) {
-  const url = env.DATABASE_URL;
-  if (!url) return null;
+function envUrl(value) {
+  const url = String(value || "").trim();
+  return url || "";
+}
+
+/** Pool pg preguiçoso. A URL interna da Render não usa TLS; host com ponto (externa/Neon) exige. */
+export function createPgDb(url, { connectionTimeoutMillis = 15000 } = {}) {
   let poolPromise = null;
-  const db = {
-    async query(sql, params) {
-      if (!poolPromise) {
-        poolPromise = (async () => {
-          const pg = await loadPg();
-          const host = new URL(url).hostname;
-          // A URL interna da Render não usa TLS; a externa (host com ponto) exige.
-          const ssl = host.includes(".") ? { rejectUnauthorized: false } : undefined;
-          const pool = new pg.Pool({ connectionString: url, ssl, max: 4, idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000 });
-          pool.on("error", (error) => console.error("pg:", error.message));
-          return pool;
-        })().catch((error) => {
-          poolPromise = null;
-          throw error;
+  async function pool() {
+    if (!poolPromise) {
+      poolPromise = (async () => {
+        const pg = await loadPg();
+        const host = new URL(url).hostname;
+        const ssl = host.includes(".") ? { rejectUnauthorized: false } : undefined;
+        const next = new pg.Pool({
+          connectionString: url,
+          ssl,
+          max: 4,
+          idleTimeoutMillis: 30000,
+          connectionTimeoutMillis,
         });
+        next.on("error", (error) => console.error("pg:", error.message));
+        return next;
+      })().catch((error) => {
+        poolPromise = null;
+        throw error;
+      });
+    }
+    return poolPromise;
+  }
+  return {
+    async query(sql, params) {
+      return (await pool()).query(sql, params);
+    },
+    async connect() {
+      return (await pool()).connect();
+    },
+    async end() {
+      if (!poolPromise) return;
+      const current = poolPromise;
+      poolPromise = null;
+      try {
+        await (await current).end();
+      } catch {
+        /* pool já fechado ou nunca abriu */
       }
-      return (await poolPromise).query(sql, params);
     },
   };
-  return createPgStore(db);
+}
+
+function openPgStore(url, options) {
+  return createPgStore(createPgDb(url, options));
+}
+
+/** Abre o armazenamento do Render Postgres se DATABASE_URL existir; senão devolve null. */
+export function openStoreFromEnv(env = process.env) {
+  const url = envUrl(env.DATABASE_URL);
+  if (!url) return null;
+  return openPgStore(url);
+}
+
+const NEON_RETRY_DELAYS_MS = [500, 1500, 4000];
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function retryNeon(fn, { delays, sleep, log, label }) {
+  let last;
+  const waits = delays || NEON_RETRY_DELAYS_MS;
+  for (let attempt = 0; attempt <= waits.length; attempt += 1) {
+    try {
+      return await fn();
+    } catch (error) {
+      last = error;
+      if (attempt === waits.length) break;
+      log.error(`neon: ${label} falhou (tentativa ${attempt + 1}); nova tentativa`);
+      await sleep(waits[attempt]);
+    }
+  }
+  throw last;
+}
+
+async function useNeon(neonDb, renderDb, result) {
+  if (renderDb && typeof renderDb.end === "function") await renderDb.end();
+  return { store: createPgStore(neonDb), backend: "neon", migration: result };
+}
+
+/**
+ * Sem NEON_DATABASE_URL, o comportamento é o de sempre (DATABASE_URL ou memória).
+ * Com NEON_DATABASE_URL, copia o Render uma vez, verifica e passa a usar o Neon.
+ * Fallback ao Render só ocorre se o Neon foi alcançado, o marcador não existe e a cópia falhou.
+ * Se o Neon não responde ou o marcador é desconhecido, tenta de novo e falha o boot.
+ */
+export async function openStoreForService(env = process.env, deps = {}) {
+  const neonUrl = envUrl(env.NEON_DATABASE_URL);
+  if (!neonUrl) return { store: openStoreFromEnv(env), backend: null };
+
+  const { cutoverToNeon, readNeonCutoverState, redactSecrets } = await import("./neon-cutover.js");
+  const renderUrl = envUrl(env.DATABASE_URL);
+  const neonDb = deps.neonDb || createPgDb(neonUrl, { connectionTimeoutMillis: 30000 });
+  const renderDb = deps.renderDb || (renderUrl ? createPgDb(renderUrl) : null);
+  const log = deps.log || console;
+  const sleep = deps.sleep || defaultSleep;
+  const delays = deps.neonRetryDelaysMs || NEON_RETRY_DELAYS_MS;
+  const safeError = (error) => redactSecrets(error && error.message ? error.message : String(error), [neonUrl, renderUrl]);
+
+  let marker;
+  try {
+    marker = await retryNeon(() => readNeonCutoverState(neonDb), {
+      delays,
+      sleep,
+      log,
+      label: "leitura do marcador",
+    });
+  } catch (error) {
+    const safe = safeError(error);
+    log.error(`neon: não foi possível confirmar o marcador; o serviço não sobe no Render: ${safe}`);
+    throw error;
+  }
+
+  if (marker.done) {
+    log.log("neon: migração já concluída; usando Neon");
+    return useNeon(neonDb, renderDb, { ok: true, already: true, counts: marker.counts });
+  }
+
+  try {
+    const result = await cutoverToNeon({ source: renderDb, dest: neonDb, log });
+    return useNeon(neonDb, renderDb, result);
+  } catch (error) {
+    const safe = safeError(error);
+    let after;
+    try {
+      after = await retryNeon(() => readNeonCutoverState(neonDb), {
+        delays,
+        sleep,
+        log,
+        label: "releitura do marcador",
+      });
+    } catch (markerError) {
+      log.error(`neon: cópia falhou e o marcador ficou desconhecido; o serviço não sobe no Render: ${safeError(markerError)}`);
+      throw error;
+    }
+    if (after.done) {
+      log.log("neon: migração já concluída; usando Neon");
+      return useNeon(neonDb, renderDb, { ok: true, already: true, counts: after.counts });
+    }
+    if (!renderDb) {
+      log.error(`neon: migração falhou e não há DATABASE_URL para fallback: ${safe}`);
+      throw error;
+    }
+    try {
+      await renderDb.query("SELECT 1");
+    } catch (renderError) {
+      log.error(`neon: migração falhou (${safe}); Render também indisponível (${safeError(renderError)})`);
+      throw error;
+    }
+    log.error(`neon: migração falhou; usando o banco Render: ${safe}`);
+    if (typeof neonDb.end === "function") await neonDb.end();
+    return { store: createPgStore(renderDb), backend: "render", migration: { ok: false, error: safe } };
+  }
 }

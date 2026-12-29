@@ -8,7 +8,7 @@ import { cleanRecord } from "../lib/sync.js";
 import { setLiveStore } from "./griiip.js";
 import { catalog, sessionDetail, sessionLaps } from "./sessions.js";
 import { createCampeonato } from "./campeonato.js";
-import { openStoreFromEnv } from "./store.js";
+import { openStoreForService } from "./store.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(ROOT, "..", "public");
@@ -162,7 +162,7 @@ async function guardedBody(req, res, syncKey) {
   }
 }
 
-export function createApp({ store = null, syncKey = () => process.env.SYNC_KEY || "", championship = null } = {}) {
+export function createApp({ store = null, syncKey = () => process.env.SYNC_KEY || "", championship = null, backend = null } = {}) {
   if (store) setLiveStore(store);
   const champ = championship || createCampeonato({ store });
   return createServer(async (req, res) => {
@@ -196,7 +196,9 @@ export function createApp({ store = null, syncKey = () => process.env.SYNC_KEY |
         return;
       }
       if (url.pathname === "/api/health") {
-        send(res, 200, { ok: true, sync: !!store && !!syncKey() });
+        const body = { ok: true, sync: !!store && !!syncKey() };
+        if (backend) body.backend = backend;
+        send(res, 200, body);
         return;
       }
       if (url.pathname === "/api/sync") {
@@ -234,7 +236,8 @@ export function createApp({ store = null, syncKey = () => process.env.SYNC_KEY |
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const port = Number(process.env.PORT) || 8787;
-  createApp({ store: openStoreFromEnv() }).listen(port, "0.0.0.0", () => {
+  const { store, backend } = await openStoreForService();
+  createApp({ store, backend }).listen(port, "0.0.0.0", () => {
     console.log(`Caderno em http://localhost:${port}`);
   });
 }
