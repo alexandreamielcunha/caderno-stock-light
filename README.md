@@ -54,10 +54,12 @@ Há `Dockerfile` e `Procfile` para Render, Railway, Fly ou um VPS.
 
 ### Troca para o Neon
 
-1. Publique o código com `NEON_DATABASE_URL` ainda vazia: o serviço continua no Postgres da Render.
+1. Publique o código com `NEON_DATABASE_URL` ainda vazia: o serviço continua no Postgres da Render. `DATABASE_URL` já está no serviço e o Blueprint não a sobrescreve (`sync: false`).
 2. No painel da Render, crie `NEON_DATABASE_URL` com a connection string **direta** do Neon (sem `-pooler`) e reinicie o serviço.
-3. No boot, antes de atender pedidos, o processo copia todas as tabelas, confere contagens e conteúdo, grava um marcador no Neon e passa a usar o Neon. Os logs mostram as contagens. `GET /api/health` passa a incluir `"backend":"neon"` (ou `"render"` se a cópia falhar).
-4. Não apague `DATABASE_URL`. Para voltar à Render, remova `NEON_DATABASE_URL` e reinicie. Escritas feitas só no Neon depois da troca não voltam sozinhas para a Render.
+3. No boot, o processo confirma o marcador no Neon (com novas tentativas se a rede falhar). Sem marcador, copia todas as tabelas, confere contagens e conteúdo e grava o marcador. Os logs mostram as contagens. `GET /api/health` passa a incluir `"backend":"neon"`.
+4. Fallback ao Render só acontece se o Neon respondeu, o marcador ainda não existe e a cópia falhou. Se o Neon não puder ser lido, o boot falha em vez de servir o banco antigo.
+5. Não apague `DATABASE_URL`. Para voltar à Render **antes** de novas escritas no Neon, remova `NEON_DATABASE_URL` e reinicie. Escritas feitas só no Neon depois da troca não voltam sozinhas para a Render.
+6. Depois de confirmar `"backend":"neon"`, tire `caderno-stock-light-db` do `render.yaml` e sincronize o Blueprint **antes** de apagar o banco no painel. Se o banco for apagado enquanto ainda estiver no YAML, o próximo sync o recria vazio.
 
 ## Campeonato ao vivo
 

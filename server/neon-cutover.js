@@ -69,7 +69,7 @@ async function primaryKey(client, table) {
      FROM pg_index i
      JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
      WHERE i.indrelid = $1::regclass AND i.indisprimary
-     ORDER BY a.attnum`,
+     ORDER BY array_position(i.indkey, a.attnum)`,
     [table],
   );
   return rows.map((row) => row.name);
@@ -97,10 +97,22 @@ function canonical(value) {
   return value;
 }
 
+function canonicalTimestamp(value) {
+  if (value == null) return null;
+  if (typeof value === "string") {
+    const trimmed = value.trim().replace(" ", "T").replace(/\+00(?::?00)?$/, "Z").replace(/\+00:00$/, "Z");
+    const match = trimmed.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z)?$/);
+    if (match) return `${match[1]}.${(match[2] || "").padEnd(6, "0").slice(0, 6)}Z`;
+    return trimmed;
+  }
+  if (value instanceof Date) return `${value.toISOString().replace("Z", "")}000Z`.replace(/\.(\d{3})000Z$/, ".$1000Z");
+  return String(value);
+}
+
 function canonicalCell(value, typ) {
   if (value == null) return null;
   if (typ === "bigint" || typ === "integer" || typ === "smallint") return String(value);
-  if (typ && typ.startsWith("timestamp")) return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+  if (typ && typ.startsWith("timestamp")) return canonicalTimestamp(value);
   if (typ === "jsonb" || typ === "json") {
     const parsed = typeof value === "string" ? JSON.parse(value) : value;
     return canonical(parsed);
@@ -115,17 +127,55 @@ function canonicalRow(row, columns) {
   return out;
 }
 
+function rowSortKey(row, columns, pk) {
+  const names = pk.length ? pk : columns.map((col) => col.name);
+  const byName = Object.fromEntries(columns.map((col) => [col.name, col]));
+  return JSON.stringify(names.map((name) => canonicalCell(row[name], byName[name] && byName[name].typ)));
+}
+
+function compareText(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Compara conteúdos sem depender da ordem física nem da collation do servidor. */
+export function tableContentsEqual(leftRows, rightRows, columns, pk = []) {
+  if (leftRows.length !== rightRows.length) return false;
+  const left = leftRows.map((row) => canonicalRow(row, columns)).sort((a, b) => compareText(rowSortKey(a, columns, pk), rowSortKey(b, columns, pk)));
+  const right = rightRows.map((row) => canonicalRow(row, columns)).sort((a, b) => compareText(rowSortKey(a, columns, pk), rowSortKey(b, columns, pk)));
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function isTimestamp(typ) {
+  return typ === "timestamp with time zone" || typ === "timestamp without time zone" || (typ && typ.startsWith("timestamp"));
+}
+
+function selectList(columns) {
+  return columns
+    .map((col) => {
+      const ident = quoteIdent(col.name);
+      if (col.typ === "timestamp with time zone") {
+        return `to_char(${ident} AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS ${ident}`;
+      }
+      if (isTimestamp(col.typ)) {
+        return `to_char(${ident}, 'YYYY-MM-DD HH24:MI:SS.US') AS ${ident}`;
+      }
+      return ident;
+    })
+    .join(", ");
+}
+
 function insertValue(value, typ) {
   if (value == null) return null;
   if ((typ === "jsonb" || typ === "json") && typeof value !== "string") return JSON.stringify(value);
+  if (typ === "timestamp with time zone" && typeof value === "string" && !/[zZ]|[+-]\d{2}/.test(value)) return `${value}+00`;
   return value;
 }
 
 async function readTable(client, table) {
   const columns = await tableColumns(client, table);
   const pk = await primaryKey(client, table);
-  const order = (pk.length ? pk : columns.map((col) => col.name)).map(quoteIdent).join(", ");
-  const { rows } = await client.query(`SELECT * FROM ${quoteIdent(table)}${order ? ` ORDER BY ${order}` : ""}`);
+  const sql = columns.length ? `SELECT ${selectList(columns)} FROM ${quoteIdent(table)}` : `SELECT * FROM ${quoteIdent(table)}`;
+  const { rows } = await client.query(sql);
   return { columns, pk, rows };
 }
 
@@ -160,6 +210,17 @@ async function snapshotSource(source) {
   });
 }
 
+/** Lê o marcador no Neon. Não cria o marcador: ausência da tabela significa cutover ainda não feito. */
+export async function readNeonCutoverState(dest) {
+  if (!dest) throw new Error("destino Neon ausente");
+  return withClient(dest, async (client) => {
+    const table = await client.query(`SELECT to_regclass($1) AS oid`, [`public.${CUTOVER_TABLE}`]);
+    if (!table.rows[0] || !table.rows[0].oid) return { reached: true, done: false, counts: null };
+    const { rows } = await client.query(`SELECT counts FROM ${quoteIdent(CUTOVER_TABLE)} WHERE id = $1`, [MARKER_ID]);
+    return { reached: true, done: rows.length > 0, counts: rows[0] ? rows[0].counts : null };
+  });
+}
+
 async function markerDone(client) {
   await client.query(
     `CREATE TABLE IF NOT EXISTS ${quoteIdent(CUTOVER_TABLE)} (
@@ -190,11 +251,15 @@ async function copySnapshot(dest, snapshot) {
     const colSql = columns.map((col) => quoteIdent(col.name)).join(", ");
     for (const row of payload.rows) {
       const values = columns.map((col) => insertValue(row[col.name], col.typ));
-      const params = values.map((value, i) => {
-        const typ = columns[i].typ;
-        if (typ === "jsonb" || typ === "json") return `$${i + 1}::${typ}`;
-        return `$${i + 1}`;
-      }).join(", ");
+      const params = values
+        .map((value, i) => {
+          const typ = columns[i].typ;
+          if (typ === "jsonb" || typ === "json") return `$${i + 1}::${typ}`;
+          if (typ === "timestamp with time zone") return `$${i + 1}::timestamptz`;
+          if (isTimestamp(typ)) return `$${i + 1}::timestamp`;
+          return `$${i + 1}`;
+        })
+        .join(", ");
       await dest.query(`INSERT INTO ${quoteIdent(table)} (${colSql}) VALUES (${params})`, values);
     }
   }
@@ -211,9 +276,7 @@ async function verifySnapshot(dest, snapshot) {
     if (copied.rows.length !== payload.rows.length) {
       throw new Error(`verificação falhou: ${table} tem ${copied.rows.length} linhas, origem ${payload.rows.length}`);
     }
-    const left = payload.rows.map((row) => canonicalRow(row, payload.columns));
-    const right = copied.rows.map((row) => canonicalRow(row, copied.columns));
-    if (JSON.stringify(left) !== JSON.stringify(right)) {
+    if (!tableContentsEqual(payload.rows, copied.rows, payload.columns, payload.pk)) {
       throw new Error(`verificação falhou: conteúdo de ${table} difere da origem`);
     }
   }

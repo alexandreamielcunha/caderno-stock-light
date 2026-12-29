@@ -1,5 +1,8 @@
-# Blueprint do caderno. Segredos nunca ficam aqui: DATABASE_URL vem do banco Render (rollback),
-# NEON_DATABASE_URL e SYNC_KEY são digitadas na Render. sync: false impede o sync de apagar o Neon.
+# Blueprint do caderno. Segredos nunca ficam aqui.
+# caderno-stock-light-db permanece declarado até a cópia para o Neon terminar.
+# DATABASE_URL fica com sync: false para o sync não recriar o vínculo fromDatabase
+# depois que o banco antigo for removido deste arquivo. Não apague o banco no painel
+# enquanto ele ainda estiver listado abaixo: o próximo sync o recriaria.
 databases:
   - name: caderno-stock-light-db
     plan: free
@@ -22,9 +25,7 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: DATABASE_URL
-        fromDatabase:
-          name: caderno-stock-light-db
-          property: connectionString
+        sync: false
       - key: NEON_DATABASE_URL
         sync: false
       - key: SYNC_KEY

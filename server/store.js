@@ -244,28 +244,92 @@ export function openStoreFromEnv(env = process.env) {
   return openPgStore(url);
 }
 
+const NEON_RETRY_DELAYS_MS = [500, 1500, 4000];
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function retryNeon(fn, { delays, sleep, log, label }) {
+  let last;
+  const waits = delays || NEON_RETRY_DELAYS_MS;
+  for (let attempt = 0; attempt <= waits.length; attempt += 1) {
+    try {
+      return await fn();
+    } catch (error) {
+      last = error;
+      if (attempt === waits.length) break;
+      log.error(`neon: ${label} falhou (tentativa ${attempt + 1}); nova tentativa`);
+      await sleep(waits[attempt]);
+    }
+  }
+  throw last;
+}
+
+async function useNeon(neonDb, renderDb, result) {
+  if (renderDb && typeof renderDb.end === "function") await renderDb.end();
+  return { store: createPgStore(neonDb), backend: "neon", migration: result };
+}
+
 /**
  * Sem NEON_DATABASE_URL, o comportamento é o de sempre (DATABASE_URL ou memória).
  * Com NEON_DATABASE_URL, copia o Render uma vez, verifica e passa a usar o Neon.
- * Falha na cópia: continua no Render. Depois da troca, não volta ao Render.
+ * Fallback ao Render só ocorre se o Neon foi alcançado, o marcador não existe e a cópia falhou.
+ * Se o Neon não responde ou o marcador é desconhecido, tenta de novo e falha o boot.
  */
 export async function openStoreForService(env = process.env, deps = {}) {
   const neonUrl = envUrl(env.NEON_DATABASE_URL);
   if (!neonUrl) return { store: openStoreFromEnv(env), backend: null };
 
-  const { cutoverToNeon, redactSecrets } = await import("./neon-cutover.js");
+  const { cutoverToNeon, readNeonCutoverState, redactSecrets } = await import("./neon-cutover.js");
   const renderUrl = envUrl(env.DATABASE_URL);
   const neonDb = deps.neonDb || createPgDb(neonUrl, { connectionTimeoutMillis: 30000 });
   const renderDb = deps.renderDb || (renderUrl ? createPgDb(renderUrl) : null);
   const log = deps.log || console;
+  const sleep = deps.sleep || defaultSleep;
+  const delays = deps.neonRetryDelaysMs || NEON_RETRY_DELAYS_MS;
+  const safeError = (error) => redactSecrets(error && error.message ? error.message : String(error), [neonUrl, renderUrl]);
+
+  let marker;
+  try {
+    marker = await retryNeon(() => readNeonCutoverState(neonDb), {
+      delays,
+      sleep,
+      log,
+      label: "leitura do marcador",
+    });
+  } catch (error) {
+    const safe = safeError(error);
+    log.error(`neon: não foi possível confirmar o marcador; o serviço não sobe no Render: ${safe}`);
+    throw error;
+  }
+
+  if (marker.done) {
+    log.log("neon: migração já concluída; usando Neon");
+    return useNeon(neonDb, renderDb, { ok: true, already: true, counts: marker.counts });
+  }
 
   try {
     const result = await cutoverToNeon({ source: renderDb, dest: neonDb, log });
-    if (renderDb && typeof renderDb.end === "function") await renderDb.end();
-    return { store: createPgStore(neonDb), backend: "neon", migration: result };
+    return useNeon(neonDb, renderDb, result);
   } catch (error) {
-    const safe = redactSecrets(error && error.message ? error.message : String(error), [neonUrl, renderUrl]);
-    // Sem marcador confirmado no Neon: não servir um Neon vazio ou parcial.
+    const safe = safeError(error);
+    let after;
+    try {
+      after = await retryNeon(() => readNeonCutoverState(neonDb), {
+        delays,
+        sleep,
+        log,
+        label: "releitura do marcador",
+      });
+    } catch (markerError) {
+      log.error(`neon: cópia falhou e o marcador ficou desconhecido; o serviço não sobe no Render: ${safeError(markerError)}`);
+      throw error;
+    }
+    if (after.done) {
+      log.log("neon: migração já concluída; usando Neon");
+      return useNeon(neonDb, renderDb, { ok: true, already: true, counts: after.counts });
+    }
     if (!renderDb) {
       log.error(`neon: migração falhou e não há DATABASE_URL para fallback: ${safe}`);
       throw error;
@@ -273,8 +337,7 @@ export async function openStoreForService(env = process.env, deps = {}) {
     try {
       await renderDb.query("SELECT 1");
     } catch (renderError) {
-      const renderSafe = redactSecrets(renderError && renderError.message ? renderError.message : String(renderError), [neonUrl, renderUrl]);
-      log.error(`neon: migração falhou (${safe}); Render também indisponível (${renderSafe})`);
+      log.error(`neon: migração falhou (${safe}); Render também indisponível (${safeError(renderError)})`);
       throw error;
     }
     log.error(`neon: migração falhou; usando o banco Render: ${safe}`);

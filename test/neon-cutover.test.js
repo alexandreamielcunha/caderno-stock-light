@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server/index.js";
-import { cutoverToNeon, CUTOVER_TABLE } from "../server/neon-cutover.js";
+import { cutoverToNeon, CUTOVER_TABLE, tableContentsEqual } from "../server/neon-cutover.js";
 import { createPgStore, openStoreForService, openStoreFromEnv } from "../server/store.js";
 
 function wrap(db) {
@@ -27,7 +27,7 @@ async function seedSource(db) {
   await store.putLive("42", { sectors: { a: 1 }, laps: {}, pits: {} });
   await store.putChamp("locks", { 1: { order: [17, 98] } });
   await db.query(
-    `INSERT INTO live_state (session_id, data, updated_at) VALUES ('ts', '{}'::jsonb, '2026-01-02 03:04:05.678+00')
+    `INSERT INTO live_state (session_id, data, updated_at) VALUES ('ts', '{}'::jsonb, '2026-01-02 03:04:05.678901+00')
      ON CONFLICT (session_id) DO UPDATE SET updated_at = EXCLUDED.updated_at`,
   );
   await db.query("CREATE TABLE extra_notes (id text PRIMARY KEY, body text NOT NULL)");
@@ -88,11 +88,10 @@ test("copia records, info, live_state, champ e tabelas extras, com rev, época, 
   assert.equal(after.info[0].v, epoch);
   assert.deepEqual(after.champ, before.champ);
   assert.deepEqual(after.extra_notes, before.extra_notes);
-  assert.equal(after.live_state.find((row) => row.session_id === "ts").updated_at.toISOString(), "2026-01-02T03:04:05.678Z");
-  assert.deepEqual(
-    after.live_state.map((row) => ({ session_id: row.session_id, data: row.data, updated_at: row.updated_at.toISOString() })),
-    before.live_state.map((row) => ({ session_id: row.session_id, data: row.data, updated_at: row.updated_at.toISOString() })),
-  );
+  const ts = async (db) =>
+    (await db.query(`SELECT session_id, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS updated_at FROM live_state ORDER BY session_id`)).rows;
+  assert.equal((await ts(dest)).find((row) => row.session_id === "ts").updated_at, "2026-01-02 03:04:05.678901");
+  assert.deepEqual(await ts(dest), await ts(source));
   assert.equal(String(after.records_rev.last_value), String(before.records_rev.last_value));
   assert.equal(!!after.records_rev.is_called, !!before.records_rev.is_called);
   assert.deepEqual(await dump(source), before);
@@ -127,6 +126,26 @@ test("segunda migração é idempotente e não sobrescreve dados novos no Neon",
   await destRaw.close();
 });
 
+test("verificação ignora a ordem das linhas e preserva microssegundos", () => {
+  const columns = [
+    { name: "id", typ: "text" },
+    { name: "updated_at", typ: "timestamp with time zone" },
+  ];
+  const left = [
+    { id: "b", updated_at: "2026-01-02 03:04:05.678901" },
+    { id: "a", updated_at: "2026-01-02 03:04:05.678111" },
+  ];
+  const right = [
+    { id: "a", updated_at: "2026-01-02T03:04:05.678111Z" },
+    { id: "b", updated_at: "2026-01-02 03:04:05.678901+00" },
+  ];
+  assert.equal(tableContentsEqual(left, right, columns, ["id"]), true);
+  assert.equal(
+    tableContentsEqual(left, [{ id: "a", updated_at: "2026-01-02 03:04:05.678111" }, { id: "b", updated_at: "2026-01-02 03:04:05.678000" }], columns, ["id"]),
+    false,
+  );
+});
+
 test("depois da troca o serviço segue no Neon mesmo sem o banco Render", async () => {
   const sourceRaw = new PGlite();
   const destRaw = new PGlite();
@@ -156,6 +175,116 @@ test("depois da troca o serviço segue no Neon mesmo sem o banco Render", async 
   assert.equal(second.backend, "neon");
   assert.equal(await second.store.epoch(), epoch);
   assert.equal((await second.store.changes(0)).records.length, 2);
+
+  const third = await openStoreForService(
+    { NEON_DATABASE_URL: "postgresql://neon.example/db" },
+    { neonDb: dest, log: silentLog() },
+  );
+  assert.equal(third.backend, "neon");
+  assert.equal(await third.store.epoch(), epoch);
+  await sourceRaw.close();
+  await destRaw.close();
+});
+
+test("depois da troca, falha ao alcançar o Neon não volta ao Render", async () => {
+  const sourceRaw = new PGlite();
+  const destRaw = new PGlite();
+  const source = wrap(sourceRaw);
+  const dest = wrap(destRaw);
+  await seedSource(source);
+  await cutoverToNeon({ source, dest, log: silentLog() });
+  let renderHits = 0;
+  const render = {
+    query: async () => {
+      renderHits += 1;
+      return source.query("SELECT 1");
+    },
+    connect: async () => {
+      renderHits += 1;
+      return source.connect();
+    },
+    end: async () => {},
+  };
+  const neonDown = {
+    query: async () => {
+      throw new Error("timeout neon");
+    },
+    connect: async () => {
+      throw new Error("timeout neon");
+    },
+    end: async () => {},
+  };
+  await assert.rejects(
+    () =>
+      openStoreForService(
+        { NEON_DATABASE_URL: "postgresql://neon.example/db", DATABASE_URL: "postgresql://render.example/db" },
+        { neonDb: neonDown, renderDb: render, log: silentLog(), sleep: async () => {}, neonRetryDelaysMs: [1, 1] },
+      ),
+    /timeout neon/,
+  );
+  assert.equal(renderHits, 0);
+  await sourceRaw.close();
+  await destRaw.close();
+});
+
+test("marcador desconhecido após retries falha o boot e não usa o Render", async () => {
+  let neonTries = 0;
+  let renderHits = 0;
+  const neonDown = {
+    query: async () => {
+      neonTries += 1;
+      throw new Error("neon indisponível");
+    },
+    connect: async () => {
+      neonTries += 1;
+      throw new Error("neon indisponível");
+    },
+    end: async () => {},
+  };
+  const render = {
+    query: async () => {
+      renderHits += 1;
+      return { rows: [{ "?column?": 1 }] };
+    },
+    end: async () => {},
+  };
+  await assert.rejects(
+    () =>
+      openStoreForService(
+        { NEON_DATABASE_URL: "postgresql://neon.example/db", DATABASE_URL: "postgresql://render.example/db" },
+        { neonDb: neonDown, renderDb: render, log: silentLog(), sleep: async () => {}, neonRetryDelaysMs: [1, 1] },
+      ),
+    /neon indisponível/,
+  );
+  assert.equal(neonTries, 3);
+  assert.equal(renderHits, 0);
+});
+
+test("Neon volta depois de falha transitória e o serviço sobe no Neon", async () => {
+  const sourceRaw = new PGlite();
+  const destRaw = new PGlite();
+  const source = wrap(sourceRaw);
+  const dest = wrap(destRaw);
+  const { epoch } = await seedSource(source);
+  await cutoverToNeon({ source, dest, log: silentLog() });
+  let fails = 2;
+  const flaky = {
+    query: (...args) => dest.query(...args),
+    connect: async () => {
+      if (fails > 0) {
+        fails -= 1;
+        throw new Error("neon timeout");
+      }
+      return dest.connect();
+    },
+    end: async () => {},
+  };
+  const opened = await openStoreForService(
+    { NEON_DATABASE_URL: "postgresql://neon.example/db", DATABASE_URL: "postgresql://render.example/db" },
+    { neonDb: flaky, renderDb: source, log: silentLog(), sleep: async () => {}, neonRetryDelaysMs: [1, 1, 1] },
+  );
+  assert.equal(opened.backend, "neon");
+  assert.equal(await opened.store.epoch(), epoch);
   await sourceRaw.close();
   await destRaw.close();
 });
@@ -184,7 +313,7 @@ test("falha na cópia não usa Neon vazio e volta ao Render", async () => {
   const log = silentLog();
   const opened = await openStoreForService(
     { NEON_DATABASE_URL: "postgresql://neon.example/db", DATABASE_URL: "postgresql://render.example/db" },
-    { neonDb: failing, renderDb: source, log },
+    { neonDb: failing, renderDb: source, log, sleep: async () => {}, neonRetryDelaysMs: [1] },
   );
   assert.equal(opened.backend, "render");
   assert.equal(opened.migration.ok, false);
